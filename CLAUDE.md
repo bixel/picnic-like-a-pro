@@ -458,8 +458,9 @@ its OpenRouter call.  Both go through one wrapper,
 
 `uv run web` serves read-only order reports: the category tree
 (Global → L1 → L2 → L3 → product) beside an orders-over-time chart of the
-selected node.  It is a separate process on the same SQLite file and, for
-now, a local tool: it binds `127.0.0.1` and is not in the Docker image.
+selected node.  It is a separate process on the same SQLite file.  Locally it
+binds `127.0.0.1`; in production it is the optional `picnic-web` container
+(see "Deployment" below).
 
 - **It reads order data only** — `orders`, `order_items`, `products`,
   `categories`, `category_parents`, through the `report_*` helpers in
@@ -510,6 +511,20 @@ now, a local tool: it binds `127.0.0.1` and is not in the Docker image.
   (Vite on :5173 proxies `/api`); set `WEB_BASE_URL=http://localhost:5173` so
   `/report` links open the dev server.  `npm run build` writes
   `frontend/dist`, which `uv run web` serves (`WEB_STATIC_DIR`).
+- **Deployment (optional):** `docker-compose.web.yml` adds `picnic-web`, the
+  bot's image with `command: ["web"]`; the Dockerfile's `frontend` stage
+  builds `frontend/dist` into the runtime image.  It is enabled by
+  `COMPOSE_FILE=docker-compose.yml:docker-compose.web.yml` in `.env`, so
+  `deploy.yml`'s plain `docker compose up -d` needs no change; without it
+  nothing about the bot deploy changes.  TLS is terminated by the operator's
+  nginx-proxy + acme-companion (bixel/server-orchester), which finds the
+  container by `VIRTUAL_HOST`/`LETSENCRYPT_HOST` (`WEB_VIRTUAL_HOST`,
+  `plap.kehei.de`) over the external network `picnic-proxy` (create it once
+  with `docker network create picnic-proxy`; the proxy joins it too).  The
+  container publishes no port, shares the `picnic-data` volume with the bot,
+  and gets **only** the web app's variables through `environment:` — never
+  `env_file: .env`, so it holds no Picnic, Telegram or OpenRouter credential.
+  `WEB_BASE_URL` and `WEB_SESSION_SECRET` are required there.
 
 ---
 
@@ -536,10 +551,13 @@ now, a local tool: it binds `127.0.0.1` and is not in the Docker image.
 | `MCP_TRANSPORT` | `stdio` | `stdio`, `sse`, or `http` |
 | `MCP_HOST` | `127.0.0.1` | MCP server host (sse/http only) |
 | `MCP_PORT` | `8000` | MCP server port (sse/http only) |
-| `WEB_HOST` / `WEB_PORT` | `127.0.0.1` / `8080` | Where `uv run web` listens |
+| `WEB_HOST` / `WEB_PORT` | `127.0.0.1` / `8080` | Where `uv run web` listens (`0.0.0.0` inside the `picnic-web` container) |
 | `WEB_BASE_URL` | `http://localhost:8080` | Base of the links `/report` sends; https makes the cookie `Secure` |
 | `WEB_SESSION_SECRET` | — | Signs the session cookie; unset = random per process (sessions end on restart) |
 | `WEB_STATIC_DIR` | `frontend/dist` | The built frontend served by `uv run web` |
+| `WEB_VIRTUAL_HOST` | — | `docker-compose.web.yml` only: the proxy's `VIRTUAL_HOST`/`LETSENCRYPT_HOST`, e.g. `plap.kehei.de` |
+| `LETSENCRYPT_EMAIL` | — | `docker-compose.web.yml` only: contact for the certificate |
+| `COMPOSE_FILE` | — | Read by docker compose: `docker-compose.yml:docker-compose.web.yml` enables the reporting UI container |
 | `IMPORT_BATCH_SIZE` | `10` | Deliveries/orders/products per batch in the import and repair scripts |
 | `IMPORT_DELAY_SECONDS` | `2` | Pause between batches in the import and repair scripts |
 | `IMPORT_BACKOFF_SECONDS` | `60` | First wait after a Picnic rate limit; doubles per retry |
@@ -570,6 +588,7 @@ uv run bot                            # start Telegram bot
 uv run mcp-server                     # start MCP server (stdio)
 uv run web                            # start the reporting UI (http://localhost:8080)
 (cd frontend && npm ci && npm run build)  # build the UI that `uv run web` serves
+make web-up / make web-logs           # the optional picnic-web container (docker-compose.web.yml)
 make api-types                        # regenerate the frontend's API types
 uv run python scripts/import_history.py  # import new Picnic deliveries (re-runnable)
 uv run python scripts/repair_order_prices.py  # one-off: repair stored order-line and catalogue prices

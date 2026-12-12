@@ -91,10 +91,32 @@
       "unique-id": "vps-host",
       "node-type": "system",
       "name": "VPS Docker host",
-      "description": "The operator's server. Runs docker compose; no inbound ports are opened for the bot.",
+      "description": "The operator's server. Runs docker compose; no inbound ports are opened for the bot. The optional reporting UI is reached only through the operator's reverse proxy.",
       "metadata": {
         "code": [
-          "docker-compose.yml"
+          "docker-compose.yml",
+          "docker-compose.web.yml"
+        ]
+      }
+    },
+    {
+      "unique-id": "reverse-proxy",
+      "node-type": "system",
+      "name": "Reverse proxy (nginx-proxy + acme-companion)",
+      "description": "The operator's TLS-terminating proxy, in a separate compose project on the same host (bixel/server-orchester). It routes by the VIRTUAL_HOST/VIRTUAL_PORT of containers on networks it joins, and acme-companion obtains the Let's Encrypt certificate for LETSENCRYPT_HOST. It reaches picnic-web over the external Docker network picnic-proxy.",
+      "interfaces": [
+        {
+          "unique-id": "reports-https",
+          "url": "https://plap.kehei.de",
+          "env": [
+            "WEB_VIRTUAL_HOST",
+            "WEB_BASE_URL"
+          ]
+        }
+      ],
+      "metadata": {
+        "code": [
+          "docker-compose.web.yml"
         ]
       }
     },
@@ -824,7 +846,7 @@
       "unique-id": "reporting-web",
       "node-type": "service",
       "name": "Reporting web app",
-      "description": "FastAPI app (`uv run web`): read-only reports over the order history, redeeming the one-time login links /report hands out, and serving the built frontend from the same origin. Calls the shared reporting engine for aggregation. Refuses to start when the schema is behind.",
+      "description": "FastAPI app (`uv run web`): read-only reports over the order history, redeeming the one-time login links /report hands out, and serving the built frontend from the same origin. Calls the shared reporting engine for aggregation. Refuses to start when the schema is behind. Runs locally, or in production in the optional picnic-web container of docker-compose.web.yml: the bot's image, whose `frontend` stage builds frontend/dist into it, with CMD `web` and the same picnic-data volume, so the same SQLite file. That container gets only the web app's environment, no Picnic, Telegram or OpenRouter credentials, publishes no port and is reached only by the reverse proxy over the external picnic-proxy network.",
       "interfaces": [
         {
           "unique-id": "reports-http",
@@ -867,19 +889,19 @@
           ]
         },
         "local-only-listener": {
-          "description": "The web app binds 127.0.0.1 unless WEB_HOST says otherwise. It is not part of the container image or the compose file.",
+          "description": "The web app binds 127.0.0.1 unless WEB_HOST says otherwise. In docker-compose.web.yml it listens on 0.0.0.0 inside the picnic-web container, publishes no port and is reachable only from the reverse proxy on the picnic-proxy network, which terminates TLS.",
           "requirements": [
             {
               "requirement-url": "https://raw.githubusercontent.com/bixel/picnic-like-a-pro/main/calm/controls/network-exposure.requirement.json",
               "config": {
                 "control-id": "PLP-NE-02",
-                "name": "Reports listen on localhost",
-                "description": "The web app binds 127.0.0.1 unless WEB_HOST says otherwise. It is not part of the container image or the compose file.",
+                "name": "Reports listen on localhost or behind the TLS proxy",
+                "description": "The web app binds 127.0.0.1 unless WEB_HOST says otherwise. In docker-compose.web.yml it listens on 0.0.0.0 inside the picnic-web container, publishes no port and is reachable only from the reverse proxy on the picnic-proxy network, which terminates TLS.",
                 "documented-in": "https://github.com/bixel/picnic-like-a-pro/blob/main/CLAUDE.md#reporting-ui",
                 "inbound-ports": [
                   8080
                 ],
-                "enforced-in": "src/picnic_meal_planner/web/app.py::main",
+                "enforced-in": "src/picnic_meal_planner/web/app.py::main, docker-compose.web.yml",
                 "env": [
                   "WEB_HOST",
                   "WEB_PORT"
@@ -911,7 +933,9 @@
         "code": [
           "src/picnic_meal_planner/web/app.py",
           "src/picnic_meal_planner/web/login.py",
-          "src/picnic_meal_planner/access.py"
+          "src/picnic_meal_planner/access.py",
+          "docker-compose.web.yml",
+          "Dockerfile"
         ]
       }
     },
@@ -1744,6 +1768,42 @@
       }
     },
     {
+      "unique-id": "frontend-calls-proxy",
+      "description": "In production the browser loads the frontend and calls /api over HTTPS at WEB_BASE_URL.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "reporting-frontend"
+          },
+          "destination": {
+            "node": "reverse-proxy",
+            "interfaces": [
+              "reports-https"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTPS"
+    },
+    {
+      "unique-id": "proxy-forwards-to-reports",
+      "description": "The proxy forwards to picnic-web:8080 over the picnic-proxy Docker network, after terminating TLS.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "reverse-proxy"
+          },
+          "destination": {
+            "node": "reporting-web",
+            "interfaces": [
+              "reports-http"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTP"
+    },
+    {
       "unique-id": "family-member-uses-reports",
       "description": "Family members open the reports in a browser.",
       "relationship-type": {
@@ -1757,7 +1817,7 @@
     },
     {
       "unique-id": "frontend-calls-reports-api",
-      "description": "Same-origin JSON requests with the session cookie. In development Vite proxies /api to the web app.",
+      "description": "Same-origin JSON requests with the session cookie. In development Vite proxies /api to the web app, in production they pass through the reverse proxy first.",
       "relationship-type": {
         "connects": {
           "source": {

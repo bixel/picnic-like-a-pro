@@ -6,7 +6,7 @@ flows and controls, validated against the CALM 1.2 schema.
 
 | File | What it is |
 |---|---|
-| `picnic-like-a-pro.architecture.json` | The architecture: 35 nodes, 45 relationships, 5 flows, 19 controls |
+| `picnic-like-a-pro.architecture.json` | The architecture: 36 nodes, 47 relationships, 5 flows, 19 controls |
 | `controls/*.requirement.json` | JSON Schemas for the 5 control kinds; every control's `config` is validated against one |
 | `url-mapping.json` | Maps the controls' published `requirement-url`s to the local files, so validation works offline and before merge |
 | `diagrams/` | PNGs rendered by `calm docify` (overview + one per flow) |
@@ -71,8 +71,9 @@ hops (`metadata.transport: "in-process call"`).
 | `external-mcp-client` | system | external | Claude Desktop etc., via `uv run mcp-server` |
 | `github-actions` | system | `.github/workflows/test.yml`, `deploy.yml` | CI + manual deploy |
 | `ghcr` | system | external | image registry used by `deploy.yml` and `docker-compose.yml` |
-| `vps-host` | system | `docker-compose.yml` | the Docker host |
-| `picnic-bot-container` | container | `Dockerfile` (stage `runtime`), `docker-compose.yml` | the one container; volume `picnic-data` → `/app/data` |
+| `vps-host` | system | `docker-compose.yml`, `docker-compose.web.yml` | the Docker host |
+| `reverse-proxy` | system | external (bixel/server-orchester) | nginx-proxy + acme-companion; terminates TLS for `plap.kehei.de` and forwards over the `picnic-proxy` network |
+| `picnic-bot-container` | container | `Dockerfile` (stage `runtime`), `docker-compose.yml` | the bot container; volume `picnic-data` → `/app/data` |
 | `picnic-like-a-pro` | system | `src/picnic_meal_planner/`, `scripts/` | the whole repository, via `composed-of` |
 | `telegram-bot` | service | `bot.py` | handlers, allowlist, the tool-use loop `_run_llm`, startup schema gate |
 | `llm-gateway` | service | `llm.py` | the only module that knows the OpenAI wire format, plus per-chat model choice |
@@ -84,7 +85,7 @@ hops (`metadata.transport: "in-process call"`).
 | `forecasting-engine` | service | `forecasting/engine.py` | pure functions, no I/O |
 | `reporting-engine` | service | `reporting.py` | shared pure report composition and aggregation, no I/O |
 | `db-access-layer` | service | `db/engine.py`, `db/models.py`, `db/queries.py`, `alembic/` | the only code that touches SQLAlchemy; two engines on one file (`get_db`, and `get_log_db` with a 0.2 s lock timeout) |
-| `sqlite-db` | database | the file at `DB_PATH` | shared by every process in the container |
+| `sqlite-db` | database | the file at `DB_PATH` | shared by every process in the container, and by the optional picnic-web container through the `picnic-data` volume |
 | `order-history` | data-asset | tables `products`, `categories`, `category_parents`, `orders`, `order_items`, `import_checkpoints` | |
 | `conversation-transcripts` | data-asset | table `conversation_messages` | personal data |
 | `api-request-log` | data-asset | table `api_requests` | personal data (prompts, tool results, orders in bodies) |
@@ -95,7 +96,7 @@ hops (`metadata.transport: "in-process call"`).
 | `chat-model-cli` | service | `scripts/chat_model.py` | |
 | `preflight-cli` | service | `scripts/preflight.py` | |
 | `inspect-category-cli` | service | `scripts/inspect_category.py` | diagnostic dump of a product's category pages |
-| `reporting-web` | service | `web/app.py`, `web/login.py`, `access.py` | the FastAPI process (`uv run web`): read-only reports via `reporting-engine`, login links, session cookie; not in the container |
+| `reporting-web` | service | `web/app.py`, `web/login.py`, `access.py` | the FastAPI process (`uv run web`): read-only reports via `reporting-engine`, login links, session cookie; locally or in the optional picnic-web container of `docker-compose.web.yml` |
 | `reporting-frontend` | webclient | `frontend/` | the React app in the browser; only talks to `reporting-web` |
 | `web-login-tokens` | data-asset | table `web_login_tokens` | a credential while unused; only hashes are stored |
 
@@ -150,7 +151,7 @@ must satisfy the schema for its kind in `controls/`:
 | `access-control` | PLP-AC-01 user allowlist · PLP-AC-02 Picnic login authorisation · PLP-AC-03 model allowlist · PLP-AC-04 report session and allowlist |
 | `data-protection` | PLP-DP-01 storage consent · PLP-DP-02 retention/erasure · PLP-DP-03 session token handling · PLP-DP-04 API log follows history consent · PLP-DP-05 credential redaction in the API log · PLP-DP-06 one-time login links · PLP-DP-07 reports read order data only |
 | `integrity` | PLP-IN-01 clean-turn archiving · PLP-IN-02 turn-aware window · PLP-IN-03 schema gate · PLP-IN-04 no unprompted 2FA · PLP-IN-05 API logging never affects the request |
-| `network-exposure` | PLP-NE-01 no inbound ports · PLP-NE-02 reports listen on localhost |
+| `network-exposure` | PLP-NE-01 no inbound ports · PLP-NE-02 reports listen on localhost or behind the TLS proxy |
 | `human-in-the-loop` | PLP-HL-01 confirm cart changes |
 
 The `requirement-url`s point at `raw.githubusercontent.com/.../main/calm/controls/`, so they resolve

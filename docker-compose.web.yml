@@ -1,0 +1,47 @@
+# Optional: the reporting UI in production, next to the bot of
+# docker-compose.yml, published by an nginx-proxy + acme-companion reverse
+# proxy that terminates TLS (VIRTUAL_HOST / LETSENCRYPT_HOST below).
+#
+# Enable once per host:
+#   docker network create picnic-proxy    # the proxy container joins it too
+# and in the .env next to the compose files (Compose reads COMPOSE_FILE from
+# it, so the plain `docker compose pull && up -d` of deploy.yml includes this):
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.web.yml
+#   WEB_VIRTUAL_HOST=plap.kehei.de
+#   WEB_BASE_URL=https://plap.kehei.de    # the bot's /report links; https => Secure cookie
+#   WEB_SESSION_SECRET=...                # openssl rand -hex 32
+#   LETSENCRYPT_EMAIL=...
+#
+# Disable: remove COMPOSE_FILE from .env, then `docker rm -f picnic-web`.
+
+services:
+  picnic-web:
+    image: ghcr.io/${GITHUB_REPOSITORY:-bixel/picnic-like-a-pro}:latest
+    container_name: picnic-web
+    restart: unless-stopped
+    command: ["web"]
+    # Not env_file: the web app reads order data only, so it gets no Picnic,
+    # Telegram or OpenRouter credentials.
+    environment:
+      DB_PATH: ${DB_PATH:-data/picnic.db}
+      ALLOWED_TELEGRAM_USER_IDS: ${ALLOWED_TELEGRAM_USER_IDS:-}
+      WEB_HOST: 0.0.0.0
+      WEB_PORT: "8080"
+      WEB_BASE_URL: ${WEB_BASE_URL:?set WEB_BASE_URL (https://...) in .env}
+      WEB_SESSION_SECRET: ${WEB_SESSION_SECRET:?set WEB_SESSION_SECRET in .env (openssl rand -hex 32)}
+      # Read by nginx-proxy and acme-companion
+      VIRTUAL_HOST: ${WEB_VIRTUAL_HOST:?set WEB_VIRTUAL_HOST in .env}
+      VIRTUAL_PORT: "8080"
+      LETSENCRYPT_HOST: ${WEB_VIRTUAL_HOST:-}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
+    # The same database file as picnic-bot.  No published ports: the UI is
+    # reachable only through the proxy network.
+    volumes:
+      - picnic-data:/app/data
+    networks:
+      - picnic-proxy
+
+networks:
+  picnic-proxy:
+    name: picnic-proxy
+    external: true
