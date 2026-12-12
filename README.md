@@ -250,7 +250,7 @@ On first run, the database is empty. Run the history import once to populate it 
 
 ```bash
 cd ~/picnic-bot
-docker compose run --rm picnic-bot import-history
+docker compose run --rm picnic-bot python scripts/import_history.py
 ```
 
 The import is resumable — if it is interrupted, re-run the same command and it will continue with the deliveries that are still missing. Depending on how many past deliveries you have, this may take a few minutes (the script waits 2 seconds between batches to respect Picnic's rate limits).
@@ -259,7 +259,7 @@ Re-run it whenever you want to pick up new deliveries: each run imports only the
 
 ```bash
 # e.g. every Monday at 07:00
-0 7 * * 1 cd ~/picnic-bot && docker compose run --rm picnic-bot import-history
+0 7 * * 1 cd ~/picnic-bot && docker compose run --rm picnic-bot python scripts/import_history.py
 ```
 
 ---
@@ -368,7 +368,7 @@ docker compose down -v
 docker compose exec picnic-bot bash
 
 # Run the history import (safe to re-run; picks up new deliveries)
-docker compose run --rm picnic-bot import-history
+docker compose run --rm picnic-bot python scripts/import_history.py
 
 # Check how much disk the volume uses
 docker system df -v | grep picnic-data
@@ -409,7 +409,7 @@ docker system df -v | grep picnic-data
 Re-run the same command — deliveries already in the database are skipped, so it continues with the ones still missing:
 
 ```bash
-docker compose run --rm picnic-bot import-history
+docker compose run --rm picnic-bot python scripts/import_history.py
 ```
 
 ### The bot replies but Picnic commands fail
@@ -452,6 +452,16 @@ replies with on the machine that runs `uv run web`. Telegram may not make a
 `localhost` address tappable; copy it into the browser instead. The link works
 once and expires after 5 minutes. A session lasts 30 days; set
 `WEB_SESSION_SECRET` in `.env` so it survives a restart of the web app.
+
+Without the bot, print a link in the shell instead (same `.env` as `uv run web`):
+
+```bash
+uv run python scripts/web_login.py              # asks which user if several are allowed
+uv run python scripts/web_login.py --user 1234  # a given allowed Telegram user id
+```
+
+It logs in a user from `ALLOWED_TELEGRAM_USER_IDS`: the only one, or the one
+you pick when there are several.
 
 The bot and the web app must use the same `DB_PATH`, and the bot must be
 restarted once after pulling this change so it knows `/report`.

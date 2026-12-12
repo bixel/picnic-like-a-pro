@@ -492,7 +492,8 @@ now, a local tool: it binds `127.0.0.1` and is not in the Docker image.
   5 minutes, and consumed by one `UPDATE … RETURNING`.  It sits in the URL
   *fragment* (never sent to the server) and the login page posts it after a
   click, so a link preview or prefetch cannot use it up.  `/report` refuses
-  group chats.
+  group chats.  `scripts/web_login.py` prints the same link without the bot, for a user
+  from `ALLOWED_TELEGRAM_USER_IDS` (asking which when there are several).
 - **The session is a signed cookie** (`user_id.expires.hmac`, 30 days,
   `HttpOnly`, `SameSite=Lax`, `Secure` when `WEB_BASE_URL` is https).  There
   is no session table.  `current_user` checks the allowlist
@@ -600,4 +601,5 @@ uv run python scripts/chat_model.py set <chat_id> <model>
 uv run python scripts/picnic_login.py             # log in to Picnic (2FA), store the session
 uv run python scripts/picnic_login.py --status    # is the stored session valid?
 uv run python scripts/inspect_category.py <product_id> [--save DIR]  # dump category pages
+uv run python scripts/web_login.py [--user ID]  # reporting UI login link without the bot
 ```

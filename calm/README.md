@@ -95,6 +95,7 @@ hops (`metadata.transport: "in-process call"`).
 | `chat-model-cli` | service | `scripts/chat_model.py` | |
 | `preflight-cli` | service | `scripts/preflight.py` | |
 | `inspect-category-cli` | service | `scripts/inspect_category.py` | diagnostic dump of a product's category pages |
+| `web-login-cli` | service | `scripts/web_login.py` | prints a reporting-UI login link without the bot |
 | `reporting-web` | service | `web/app.py`, `web/login.py`, `access.py` | the FastAPI process (`uv run web`): read-only reports via `reporting-engine`, login links, session cookie; not in the container |
 | `reporting-frontend` | webclient | `frontend/` | the React app in the browser; only talks to `reporting-web` |
 | `web-login-tokens` | data-asset | table `web_login_tokens` | a credential while unused; only hashes are stored |
