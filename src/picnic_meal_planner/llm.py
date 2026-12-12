@@ -81,6 +81,7 @@ class LLMResponse:
 # Configuration
 # ---------------------------------------------------------------------------
 
+
 def allowed_models() -> set[str]:
     """Models a chat may be switched to. Empty means "any model id"."""
     raw = os.getenv("LLM_ALLOWED_MODELS", "")
@@ -118,6 +119,7 @@ def get_client() -> AsyncOpenAI:
 # did not happen.
 # ---------------------------------------------------------------------------
 
+
 async def get_chat_model(chat_id: int) -> str:
     """The model this chat's next request will use."""
     try:
@@ -150,6 +152,7 @@ async def set_chat_model(chat_id: int, model: str | None) -> None:
 # Anthropic shape -> OpenAI wire format
 # ---------------------------------------------------------------------------
 
+
 def _text_of(content: Any) -> str:
     """Flatten a string or a list of blocks into plain text."""
     if content is None:
@@ -173,7 +176,8 @@ def to_openai_tools(tools: list[dict]) -> list[dict]:
             "function": {
                 "name": t["name"],
                 "description": t.get("description", ""),
-                "parameters": t.get("input_schema") or {"type": "object", "properties": {}},
+                "parameters": t.get("input_schema")
+                or {"type": "object", "properties": {}},
             },
         }
         for t in tools
@@ -240,6 +244,7 @@ def to_openai_messages(system: str | None, messages: list[dict]) -> list[dict]:
 # OpenAI wire format -> Anthropic shape
 # ---------------------------------------------------------------------------
 
+
 def _parse_arguments(raw: str | None) -> dict:
     """Decode a tool call's JSON arguments.
 
@@ -299,6 +304,7 @@ def from_openai_completion(completion: Any) -> LLMResponse:
 # ---------------------------------------------------------------------------
 # Request
 # ---------------------------------------------------------------------------
+
 
 def _request_details(client: AsyncOpenAI) -> tuple[str, dict[str, str]]:
     """The full URL and request headers for a chat completion call.

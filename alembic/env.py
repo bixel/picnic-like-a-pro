@@ -46,6 +46,7 @@ target_metadata = Base.metadata
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _get_url() -> str:
     db_path = os.getenv("DB_PATH", "data/picnic.db")
     return f"sqlite+aiosqlite:///{db_path}"
@@ -54,6 +55,7 @@ def _get_url() -> str:
 # ---------------------------------------------------------------------------
 # Offline mode (no live DB connection; generates raw SQL)
 # ---------------------------------------------------------------------------
+
 
 def run_migrations_offline() -> None:
     context.configure(
@@ -70,6 +72,7 @@ def run_migrations_offline() -> None:
 # ---------------------------------------------------------------------------
 # Online mode (connects to the DB and runs migrations)
 # ---------------------------------------------------------------------------
+
 
 def _do_run_migrations(connection) -> None:
     context.configure(

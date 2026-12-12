@@ -31,9 +31,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     with op.batch_alter_table("api_requests") as batch_op:
         batch_op.add_column(sa.Column("chat_id", sa.Integer(), nullable=True))
-        batch_op.create_index(
-            "idx_api_requests_chat_time", ["chat_id", "requested_at"]
-        )
+        batch_op.create_index("idx_api_requests_chat_time", ["chat_id", "requested_at"])
 
 
 def downgrade() -> None:

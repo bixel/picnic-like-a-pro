@@ -115,11 +115,16 @@ async def repair_orders() -> bool:
                 await conn.commit()
             repaired += 1
 
-        print(f"  {min(i + batch_size, len(order_ids))}/{len(order_ids)} repaired", flush=True)
+        print(
+            f"  {min(i + batch_size, len(order_ids))}/{len(order_ids)} repaired",
+            flush=True,
+        )
         if i + batch_size < len(order_ids):
             await asyncio.sleep(delay_seconds)
 
-    print(f"\nDone: repaired {repaired}, skipped {skipped} of {len(order_ids)} delivery(ies).")
+    print(
+        f"\nDone: repaired {repaired}, skipped {skipped} of {len(order_ids)} delivery(ies)."
+    )
     return False
 
 
@@ -151,7 +156,9 @@ async def backfill_product_prices() -> bool:
         prices: dict[str, int | None] = {}
         for product_id in batch:
             try:
-                prices[product_id] = await _with_backoff(picnic.get_article_price, product_id)
+                prices[product_id] = await _with_backoff(
+                    picnic.get_article_price, product_id
+                )
             except _STOP_ERRORS as exc:
                 print(f"\n  Stopped: {exc}", file=sys.stderr)
                 stop = True
@@ -177,7 +184,10 @@ async def backfill_product_prices() -> bool:
                         kept += 1
                 await conn.commit()
 
-        print(f"  {min(i + batch_size, len(product_ids))}/{len(product_ids)} checked", flush=True)
+        print(
+            f"  {min(i + batch_size, len(product_ids))}/{len(product_ids)} checked",
+            flush=True,
+        )
         if stop:
             break
         if i + batch_size < len(product_ids):
@@ -199,7 +209,9 @@ async def main() -> None:
     async with api_log.request_context("repair_order_prices"):
         stopped = await repair_orders()
         if stopped:
-            print("\nOrder repair stopped; skipping the price backfill.", file=sys.stderr)
+            print(
+                "\nOrder repair stopped; skipping the price backfill.", file=sys.stderr
+            )
         else:
             stopped = await backfill_product_prices()
     removed = await api_log.prune_expired()

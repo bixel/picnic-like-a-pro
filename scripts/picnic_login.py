@@ -56,8 +56,10 @@ async def _schema_problem() -> str | None:
 
 async def _confirm() -> int:
     user = await picnic.get_user()
-    print(f"Logged in as {user.get('firstname') or '?'}. The session is stored; "
-          "the bot picks it up on its next Picnic call.")
+    print(
+        f"Logged in as {user.get('firstname') or '?'}. The session is stored; "
+        "the bot picks it up on its next Picnic call."
+    )
     return 0
 
 
@@ -103,10 +105,16 @@ async def _login(channel: str, read_code=input) -> int:
 async def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--channel", choices=["sms", "email"], default="sms",
-                       help="where Picnic sends the code (default: sms)")
+    group.add_argument(
+        "--channel",
+        choices=["sms", "email"],
+        default="sms",
+        help="where Picnic sends the code (default: sms)",
+    )
     group.add_argument("--status", action="store_true", help="check the stored session")
-    group.add_argument("--logout", action="store_true", help="forget the stored session")
+    group.add_argument(
+        "--logout", action="store_true", help="forget the stored session"
+    )
     args = parser.parse_args(argv)
 
     if os.getenv("PICNIC_MOCK", "").lower() == "true":
@@ -128,8 +136,10 @@ async def main(argv: list[str] | None = None) -> int:
     try:
         return await _login(args.channel.upper())
     except requests.ConnectionError:
-        print("Cannot reach Picnic — check the network and PICNIC_COUNTRY_CODE.",
-              file=sys.stderr)
+        print(
+            "Cannot reach Picnic — check the network and PICNIC_COUNTRY_CODE.",
+            file=sys.stderr,
+        )
         return 1
 
 

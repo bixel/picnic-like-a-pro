@@ -22,7 +22,9 @@ from picnic_meal_planner.db import queries as db
 
 
 def _timer() -> api_log.Timer:
-    return api_log.Timer(started_perf=time.perf_counter(), requested_at="2026-01-01T00:00:00+00:00")
+    return api_log.Timer(
+        started_perf=time.perf_counter(), requested_at="2026-01-01T00:00:00+00:00"
+    )
 
 
 async def _rows(**filters) -> list[dict]:
@@ -184,7 +186,9 @@ class TestRecord:
         assert len(row["error_message"]) == api_log._MAX_ERROR
 
     async def test_an_empty_exception_message_is_stored_as_null(self):
-        await api_log.record(api_log.PROVIDER_PICNIC, "op", _timer(), error=_ApiError(""))
+        await api_log.record(
+            api_log.PROVIDER_PICNIC, "op", _timer(), error=_ApiError("")
+        )
         [row] = await _rows()
         assert row["error_message"] is None
 
@@ -315,9 +319,7 @@ class TestCaptureHttpRequests:
         [row] = await _rows()
         assert row["http_method"] == "GET"
         assert row["url"] == "https://storefront.example/api/15/delivery/d1"
-        assert json.loads(row["request_headers"]) == {
-            "x-picnic-auth": api_log.REDACTED
-        }
+        assert json.loads(row["request_headers"]) == {"x-picnic-auth": api_log.REDACTED}
         assert json.loads(row["response_headers"]) == {
             "x-picnic-auth": api_log.REDACTED
         }
@@ -346,7 +348,10 @@ class _Response:
 
 
 class _Session:
-    headers: ClassVar[dict[str, str]] = {"User-Agent": "okhttp/4.9.0", "x-picnic-auth": "old-token"}
+    headers: ClassVar[dict[str, str]] = {
+        "User-Agent": "okhttp/4.9.0",
+        "x-picnic-auth": "old-token",
+    }
 
     def request(self, method, url, **kwargs):
         return _Response()
@@ -362,9 +367,7 @@ class TestPicnicCapture:
         assert api_log.install_picnic_capture(api) is True
         assert api_log.install_picnic_capture(api) is True  # idempotent
 
-        async with api_log.capture_http_requests(
-            api_log.PROVIDER_PICNIC, "login"
-        ):
+        async with api_log.capture_http_requests(api_log.PROVIDER_PICNIC, "login"):
             await asyncio.to_thread(
                 api.session.request,
                 "POST",
@@ -418,9 +421,7 @@ class TestPicnicCapture:
         api = type("Api", (), {"session": session})()
         api_log.install_picnic_capture(api)
 
-        async with api_log.capture_http_requests(
-            api_log.PROVIDER_PICNIC, "login"
-        ):
+        async with api_log.capture_http_requests(api_log.PROVIDER_PICNIC, "login"):
             await asyncio.to_thread(
                 session.post,
                 "https://storefront.example/api/15/user/login?x=1",
@@ -603,9 +604,12 @@ class TestLockedDatabase:
 
         # History and order writes keep sqlite3's default wait.
         assert engine_mod.get_log_engine() is not engine_mod.get_engine()
-        assert "timeout" not in engine_mod.get_engine().dialect.create_connect_args(
-            engine_mod.get_engine().url
-        )[1]
+        assert (
+            "timeout"
+            not in engine_mod.get_engine().dialect.create_connect_args(
+                engine_mod.get_engine().url
+            )[1]
+        )
 
 
 class TestConsent:

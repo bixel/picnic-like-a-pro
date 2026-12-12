@@ -65,6 +65,7 @@ def persistence_enabled_globally() -> bool:
 # Safe truncation
 # ---------------------------------------------------------------------------
 
+
 def is_turn_start(message: dict) -> bool:
     """True if *message* can safely be the first one sent to the API.
 
@@ -153,6 +154,7 @@ def _reset_caches() -> None:
 # Opt-out
 # ---------------------------------------------------------------------------
 
+
 async def is_persistence_enabled(chat_id: int) -> bool:
     """True when both the global kill-switch and this chat's flag allow storage."""
     if not persistence_enabled_globally():
@@ -200,6 +202,7 @@ async def set_persistence(chat_id: int, enabled: bool) -> None:
 # helpers below deliberately propagate instead — silently failing to delete
 # something a user asked to have deleted is the wrong default.
 # ---------------------------------------------------------------------------
+
 
 async def get_context(chat_id: int) -> list[dict]:
     """Return the in-memory API window, lazily loading from the DB on first use."""
@@ -255,6 +258,7 @@ async def commit_turn(chat_id: int, messages: list[dict], new_from: int) -> None
 # ---------------------------------------------------------------------------
 # Deletion
 # ---------------------------------------------------------------------------
+
 
 async def clear_history(chat_id: int) -> int:
     """Forget a chat entirely: the in-memory window and every stored row.

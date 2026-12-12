@@ -67,17 +67,27 @@ async def test_scenario_runs_end_to_end(scenario, seeded_db_path):
 class TestWeeklyShopScenario:
     async def test_get_reorder_due_identifies_all_staples(self, seeded_db_path):
         ids = {r["product_id"] for r in await get_reorder_due()}
-        for pid in ("p_milk_whole", "p_bread_whole", "p_bananas", "p_yogurt_nat", "p_eggs"):
+        for pid in (
+            "p_milk_whole",
+            "p_bread_whole",
+            "p_bananas",
+            "p_yogurt_nat",
+            "p_eggs",
+        ):
             assert pid in ids, f"Expected {pid} to be overdue"
 
     async def test_weekly_urgency_scores_above_1(self, seeded_db_path):
         overdue = await get_reorder_due()
-        weekly = [r for r in overdue if r["product_id"] in ("p_milk_whole", "p_bananas")]
+        weekly = [
+            r for r in overdue if r["product_id"] in ("p_milk_whole", "p_bananas")
+        ]
         assert weekly
         assert all(r["urgency_score"] >= 1.0 for r in weekly)
 
     async def test_search_finds_milk(self, seeded_db_path):
-        assert any(r["id"] == "p_milk_whole" for r in await search_products("melk", limit=5))
+        assert any(
+            r["id"] == "p_milk_whole" for r in await search_products("melk", limit=5)
+        )
 
     async def test_add_overdue_items_to_cart(self, seeded_db_path):
         await add_to_cart("p_milk_whole", quantity=2)
@@ -160,7 +170,10 @@ class TestStatsScenario:
         assert await get_product_order_stats("p_quark") is None
 
     async def test_frequently_ordered_ranks_by_frequency_band(self, seeded_db_path):
-        counts = {r["product_id"]: r["order_count"] for r in await get_frequently_ordered(limit=20)}
+        counts = {
+            r["product_id"]: r["order_count"]
+            for r in await get_frequently_ordered(limit=20)
+        }
         assert counts["p_milk_whole"] > counts["p_coffee"] > counts["p_spaghetti"]
 
     async def test_frequently_ordered_top_is_a_weekly_staple(self, seeded_db_path):
@@ -186,17 +199,25 @@ class TestRecordAndVerifyScenario:
             items=[{"product_id": "p_milk_whole", "quantity": 2, "unit_price": 119}],
             picnic_order_id="count_check_001",
         )
-        assert (await get_product_order_stats("p_milk_whole"))["order_count"] == before + 1
+        assert (await get_product_order_stats("p_milk_whole"))[
+            "order_count"
+        ] == before + 1
 
     async def test_recorded_order_advances_last_ordered_at(self, seeded_db_path):
         before = (await get_product_order_stats("p_milk_whole"))["last_ordered_at"]
-        await record_order(items=[{"product_id": "p_milk_whole", "quantity": 1, "unit_price": 119}])
-        assert (await get_product_order_stats("p_milk_whole"))["last_ordered_at"] > before
+        await record_order(
+            items=[{"product_id": "p_milk_whole", "quantity": 1, "unit_price": 119}]
+        )
+        assert (await get_product_order_stats("p_milk_whole"))[
+            "last_ordered_at"
+        ] > before
 
     async def test_recording_resets_urgency_below_overdue(self, seeded_db_path):
         """After reordering, the item should no longer be flagged as overdue."""
         assert "p_milk_whole" in {r["product_id"] for r in await get_reorder_due()}
-        await record_order(items=[{"product_id": "p_milk_whole", "quantity": 2, "unit_price": 119}])
+        await record_order(
+            items=[{"product_id": "p_milk_whole", "quantity": 2, "unit_price": 119}]
+        )
         assert "p_milk_whole" not in {r["product_id"] for r in await get_reorder_due()}
 
     async def test_multiple_recorded_orders_accumulate(self, seeded_db_path):

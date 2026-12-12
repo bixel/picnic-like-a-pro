@@ -24,7 +24,12 @@ def _run(db_file: Path, *args: str) -> subprocess.CompletedProcess:
     env.pop("LLM_ALLOWED_MODELS", None)
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
-        capture_output=True, text=True, env=env, cwd=ROOT, timeout=60, check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=ROOT,
+        timeout=60,
+        check=False,
     )
 
 

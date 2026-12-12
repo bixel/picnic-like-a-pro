@@ -49,6 +49,7 @@ logger = logging.getLogger(__name__)
 # Public context manager (re-exported here for backwards compat)
 # ---------------------------------------------------------------------------
 
+
 @asynccontextmanager
 async def get_db():
     """Async context manager that yields an open :class:`AsyncSession`."""
@@ -63,6 +64,7 @@ def _now() -> str:
 # ---------------------------------------------------------------------------
 # Products
 # ---------------------------------------------------------------------------
+
 
 async def upsert_product(session: AsyncSession, product: dict) -> None:
     """Insert or update a product row (keyed on ``product["id"]``).
@@ -83,20 +85,16 @@ async def upsert_product(session: AsyncSession, product: dict) -> None:
     }
     if "unit_price" in product:
         updates["unit_price"] = product.get("unit_price")
-    stmt = (
-        insert
-        .values(
-            id=product["id"],
-            name=product.get("name", ""),
-            unit_price=product.get("unit_price"),
-            unit_quantity=product.get("unit_quantity"),
-            image_id=product.get("image_id"),
-            last_seen_at=_now(),
-        )
-        .on_conflict_do_update(
-            index_elements=["id"],
-            set_=updates,
-        )
+    stmt = insert.values(
+        id=product["id"],
+        name=product.get("name", ""),
+        unit_price=product.get("unit_price"),
+        unit_quantity=product.get("unit_quantity"),
+        image_id=product.get("image_id"),
+        last_seen_at=_now(),
+    ).on_conflict_do_update(
+        index_elements=["id"],
+        set_=updates,
     )
     await session.execute(stmt)
 
@@ -112,11 +110,13 @@ async def set_product_unit_price(
 
 async def get_product(session: AsyncSession, product_id: str) -> dict | None:
     """The product, with its category's name as ``category`` (``None`` if unknown)."""
-    row = (await session.execute(
-        select(Product, Category.name)
-        .outerjoin(Category, Product.category_id == Category.id)
-        .where(Product.id == product_id)
-    )).one_or_none()
+    row = (
+        await session.execute(
+            select(Product, Category.name)
+            .outerjoin(Category, Product.category_id == Category.id)
+            .where(Product.id == product_id)
+        )
+    ).one_or_none()
     if row is None:
         return None
     product, category = row
@@ -220,14 +220,21 @@ async def upsert_category(
     """
     stored = await session.get(Category, l3_id)
     if stored is None:
-        session.add(Category(id=l3_id, l2_id=l2_id, l1_id=l1_id, name=name, checked_at=checked_at))
+        session.add(
+            Category(
+                id=l3_id, l2_id=l2_id, l1_id=l1_id, name=name, checked_at=checked_at
+            )
+        )
         await session.flush()
         return True
     if stored.l2_id != l2_id:
         logger.warning(
             "Category %s is stored under L2 %s but Picnic now lists it under L2 %s "
             "(%r); keeping the stored one",
-            l3_id, stored.l2_id, l2_id, name,
+            l3_id,
+            stored.l2_id,
+            l2_id,
+            name,
         )
         return False
     if stored.name != name:
@@ -235,7 +242,9 @@ async def upsert_category(
         stored.name = name
     if l1_id is not None and stored.l1_id != l1_id:
         if stored.l1_id is not None:
-            logger.info("Category %s moved from L1 %s to L1 %s", l3_id, stored.l1_id, l1_id)
+            logger.info(
+                "Category %s moved from L1 %s to L1 %s", l3_id, stored.l1_id, l1_id
+            )
         stored.l1_id = l1_id
     if checked_at is not None:
         stored.checked_at = checked_at
@@ -267,9 +276,13 @@ async def l1_ids_due(
     older than *retry_before*, or when any name is older than *refresh_before*
     (``None``: names are never refreshed).
     """
-    pairs = (await session.execute(
-        select(Category.l1_id, Category.l2_id).distinct().where(Category.l1_id.is_not(None))
-    )).all()
+    pairs = (
+        await session.execute(
+            select(Category.l1_id, Category.l2_id)
+            .distinct()
+            .where(Category.l1_id.is_not(None))
+        )
+    ).all()
     parents = {
         (row.level, row.id): row
         for row in await session.scalars(select(CategoryParent))
@@ -302,10 +315,15 @@ async def l2_pages_due(
     """
     if refresh_before is None or limit <= 0:
         return []
-    rows = (await session.execute(
-        select(Category.l2_id, Category.id, Category.l1_id, Category.checked_at)
-        .order_by(Category.checked_at.is_not(None), Category.checked_at, Category.id)
-    )).all()
+    rows = (
+        await session.execute(
+            select(
+                Category.l2_id, Category.id, Category.l1_id, Category.checked_at
+            ).order_by(
+                Category.checked_at.is_not(None), Category.checked_at, Category.id
+            )
+        )
+    ).all()
     pages: dict[int, tuple[int, int, int | None]] = {}
     for row in rows:
         if row.l2_id not in pages and _due(row.checked_at, refresh_before):
@@ -327,18 +345,28 @@ async def upsert_category_parent(
     """
     stored = await session.get(CategoryParent, (level, parent_id))
     if stored is None:
-        session.add(CategoryParent(level=level, id=parent_id, name=name, checked_at=checked_at))
+        session.add(
+            CategoryParent(level=level, id=parent_id, name=name, checked_at=checked_at)
+        )
         await session.flush()
         return
     if name is not None and stored.name != name:
         if stored.name is not None:
-            logger.info("L%s category %s renamed from %r to %r", level, parent_id, stored.name, name)
+            logger.info(
+                "L%s category %s renamed from %r to %r",
+                level,
+                parent_id,
+                stored.name,
+                name,
+            )
         stored.name = name
     if checked_at is not None:
         stored.checked_at = checked_at
 
 
-async def set_product_category(session: AsyncSession, product_id: str, category: dict) -> bool:
+async def set_product_category(
+    session: AsyncSession, product_id: str, category: dict
+) -> bool:
     """Record *category* (``l1_id``, ``l2_id``, ``l3_id``, ``name``) for a product.
 
     Upserts the ``categories`` row, then points the product at it.  When
@@ -347,7 +375,11 @@ async def set_product_category(session: AsyncSession, product_id: str, category:
     filed under another parent's category.
     """
     if not await upsert_category(
-        session, category["l3_id"], category["l2_id"], category["name"], category.get("l1_id")
+        session,
+        category["l3_id"],
+        category["l2_id"],
+        category["name"],
+        category.get("l1_id"),
     ):
         return False
     await session.execute(
@@ -361,6 +393,7 @@ async def set_product_category(session: AsyncSession, product_id: str, category:
 # ---------------------------------------------------------------------------
 # Orders
 # ---------------------------------------------------------------------------
+
 
 async def insert_order(
     session: AsyncSession,
@@ -515,7 +548,10 @@ async def get_order_history(
 # Product stats (for forecasting)
 # ---------------------------------------------------------------------------
 
-async def get_product_order_stats(session: AsyncSession, product_id: str) -> dict | None:
+
+async def get_product_order_stats(
+    session: AsyncSession, product_id: str
+) -> dict | None:
     """Return order count, average quantity, and average interval (days) for a product."""
     stmt = (
         select(
@@ -606,6 +642,7 @@ async def get_all_product_stats(session: AsyncSession) -> list[dict]:
 # Import checkpoints
 # ---------------------------------------------------------------------------
 
+
 async def get_latest_checkpoint(session: AsyncSession) -> dict | None:
     row = await session.scalar(
         select(ImportCheckpoint).order_by(ImportCheckpoint.id.desc()).limit(1)
@@ -649,6 +686,7 @@ async def save_checkpoint(
 # Like the rest of this module, these helpers are commit-neutral — the caller
 # owns the transaction.
 # ---------------------------------------------------------------------------
+
 
 async def load_conversation(
     session: AsyncSession, chat_id: int, *, limit: int | None = None
@@ -726,9 +764,9 @@ async def load_recent_turns(
 
     keep: list[int] = []
     total = 0
-    for row in counts:                      # newest turn first
+    for row in counts:  # newest turn first
         if total + row.size > max_messages:
-            break                           # stop at the first turn that overflows
+            break  # stop at the first turn that overflows
         keep.append(row.turn_id)
         total += row.size
 
@@ -748,9 +786,7 @@ async def load_recent_turns(
     return _rows_to_messages(rows, chat_id)
 
 
-async def append_turn(
-    session: AsyncSession, chat_id: int, messages: list[dict]
-) -> int:
+async def append_turn(session: AsyncSession, chat_id: int, messages: list[dict]) -> int:
     """Append one turn's messages under a fresh ``turn_id``. Returns the turn_id.
 
     Turn ids are per-chat and monotonic. They are not reused after a deletion —
@@ -913,6 +949,7 @@ async def turn_time_windows(
 # Chat settings
 # ---------------------------------------------------------------------------
 
+
 async def get_chat_settings(session: AsyncSession, chat_id: int) -> dict | None:
     row = await session.get(ChatSettings, chat_id)
     if row is None:
@@ -966,7 +1003,9 @@ async def list_chat_models(session: AsyncSession) -> list[dict]:
     """
     ids = set(await session.scalars(select(ChatSettings.chat_id)))
     ids |= set(await session.scalars(select(ConversationMessage.chat_id).distinct()))
-    pinned = dict((await session.execute(select(ChatSettings.chat_id, ChatSettings.model))).all())
+    pinned = dict(
+        (await session.execute(select(ChatSettings.chat_id, ChatSettings.model))).all()
+    )
     return [{"chat_id": cid, "model": pinned.get(cid)} for cid in sorted(ids)]
 
 
@@ -1164,12 +1203,17 @@ async def prune_api_requests(session: AsyncSession, *, keep_days: int) -> int:
 # Reporting UI: login links
 # ---------------------------------------------------------------------------
 
+
 async def create_login_token(
     session: AsyncSession, token_hash: str, user_id: int, expires_at: str
 ) -> None:
     """Store a one-time login token (by hash) and drop the expired ones."""
-    await session.execute(delete(WebLoginToken).where(WebLoginToken.expires_at <= _now()))
-    session.add(WebLoginToken(token_hash=token_hash, user_id=user_id, expires_at=expires_at))
+    await session.execute(
+        delete(WebLoginToken).where(WebLoginToken.expires_at <= _now())
+    )
+    session.add(
+        WebLoginToken(token_hash=token_hash, user_id=user_id, expires_at=expires_at)
+    )
 
 
 async def consume_login_token(session: AsyncSession, token_hash: str) -> int | None:
@@ -1196,6 +1240,7 @@ async def consume_login_token(session: AsyncSession, token_hash: str) -> int | N
 # Reporting: raw rows (aggregated by reporting.py, shared by the web app and MCP)
 # ---------------------------------------------------------------------------
 
+
 async def report_orders(session: AsyncSession) -> list[dict]:
     """Every order as ``{id, date, total_price}``.
 
@@ -1203,7 +1248,9 @@ async def report_orders(session: AsyncSession) -> list[dict]:
     """
     stmt = select(
         Order.id,
-        func.coalesce(func.nullif(Order.delivered_at, ""), Order.ordered_at).label("date"),
+        func.coalesce(func.nullif(Order.delivered_at, ""), Order.ordered_at).label(
+            "date"
+        ),
         Order.total_price,
     )
     return [row._asdict() for row in (await session.execute(stmt)).all()]
@@ -1212,7 +1259,10 @@ async def report_orders(session: AsyncSession) -> list[dict]:
 async def report_order_lines(session: AsyncSession) -> list[dict]:
     """Every order line as ``{order_id, product_id, quantity, unit_price}``."""
     stmt = select(
-        OrderItem.order_id, OrderItem.product_id, OrderItem.quantity, OrderItem.unit_price
+        OrderItem.order_id,
+        OrderItem.product_id,
+        OrderItem.quantity,
+        OrderItem.unit_price,
     )
     return [row._asdict() for row in (await session.execute(stmt)).all()]
 

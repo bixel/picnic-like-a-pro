@@ -47,15 +47,23 @@ def outline(page) -> list[str]:
     lines = []
     for node in pml.walk(page):
         node_id = node.get("id") if isinstance(node.get("id"), str) else None
-        component = node.get("pml", {}).get("component", {}) if isinstance(node.get("pml"), dict) else {}
+        component = (
+            node.get("pml", {}).get("component", {})
+            if isinstance(node.get("pml"), dict)
+            else {}
+        )
         role = component.get("accessibilityRole")
         label = pml.accessibility_label(node)
         text = pml.text_of(node)
         target = pml.on_press_target(node)
         if node_id or role == "header" or text or target:
-            parts = [f"id={node_id}" if node_id else "", f"role={role}" if role else "",
-                     f"label={label!r}" if label else "", f"text={text!r}" if text else "",
-                     f"target={target}" if target else ""]
+            parts = [
+                f"id={node_id}" if node_id else "",
+                f"role={role}" if role else "",
+                f"label={label!r}" if label else "",
+                f"text={text!r}" if text else "",
+                f"target={target}" if target else "",
+            ]
             lines.append("  " + "  ".join(p for p in parts if p))
     return lines
 
@@ -80,8 +88,11 @@ async def main() -> None:
     pages = {"product": product}
     if ids is None:
         error = product.get("error") if isinstance(product, dict) else None
-        print(f"Could not load the product page: {error}" if error
-              else "No category button on the product page.")
+        print(
+            f"Could not load the product page: {error}"
+            if error
+            else "No category button on the product page."
+        )
     else:
         l1, l2, l3 = ids
         print(f"Category ids: l1={l1} l2={l2} l3={l3}")

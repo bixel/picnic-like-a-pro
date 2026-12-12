@@ -82,7 +82,9 @@ def _signature(payload: str) -> str:
 
 def sign_session(user_id: int, now: float | None = None) -> str:
     """The cookie value for a session of *user_id* lasting :data:`SESSION_TTL`."""
-    expires = int((now if now is not None else time.time()) + SESSION_TTL.total_seconds())
+    expires = int(
+        (now if now is not None else time.time()) + SESSION_TTL.total_seconds()
+    )
     payload = f"{user_id}.{expires}"
     return f"{payload}.{_signature(payload)}"
 

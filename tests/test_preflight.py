@@ -28,7 +28,9 @@ def fresh_results(monkeypatch):
 
 
 def _results(check: str) -> list[tuple[str, str]]:
-    return [(status, detail) for status, name, detail in preflight._results if name == check]
+    return [
+        (status, detail) for status, name, detail in preflight._results if name == check
+    ]
 
 
 def _client(handler) -> httpx.AsyncClient:
@@ -64,7 +66,12 @@ class TestLoadLlmConfig:
 class TestCheckKey:
     @pytest.mark.parametrize(
         "code,expected",
-        [(401, "invalid key"), (402, "no credits"), (403, "HTTP 403"), (500, "HTTP 500")],
+        [
+            (401, "invalid key"),
+            (402, "no credits"),
+            (403, "HTTP 403"),
+            (500, "HTTP 500"),
+        ],
     )
     async def test_any_error_status_fails(self, code, expected):
         async with _client(lambda req: httpx.Response(code)) as client:
@@ -122,7 +129,8 @@ class TestCheckOpenrouter:
 
         real = httpx.AsyncClient
         monkeypatch.setattr(
-            httpx, "AsyncClient",
+            httpx,
+            "AsyncClient",
             lambda **kw: real(transport=httpx.MockTransport(handler)),
         )
         await preflight.check_openrouter(llm)
@@ -160,12 +168,17 @@ class TestPicnicConfig:
         monkeypatch.setenv("PICNIC_COUNTRY_CODE", "FR")
         assert preflight.check_picnic_config({}, "") is False
 
-    @pytest.mark.parametrize("name,value", [
-        ("PICNIC_USERNAME", "your@email.com"),
-        ("PICNIC_PASSWORD", "yourpassword"),
-        ("PICNIC_PASSWORD", ""),
-    ])
-    def test_placeholder_or_empty_credential_blocks_login(self, monkeypatch, name, value):
+    @pytest.mark.parametrize(
+        "name,value",
+        [
+            ("PICNIC_USERNAME", "your@email.com"),
+            ("PICNIC_PASSWORD", "yourpassword"),
+            ("PICNIC_PASSWORD", ""),
+        ],
+    )
+    def test_placeholder_or_empty_credential_blocks_login(
+        self, monkeypatch, name, value
+    ):
         monkeypatch.setenv(name, value)
         assert preflight.check_picnic_config({}, "") is False
 

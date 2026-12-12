@@ -39,6 +39,7 @@ from picnic_meal_planner.picnic.mock_client import MockPicnicAPI, reset_mock_cli
 # Picnic API isolation
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
 def fresh_picnic_client(monkeypatch):
     """Give every test an isolated, empty-cart mock Picnic API."""
@@ -53,6 +54,7 @@ def fresh_picnic_client(monkeypatch):
 # ---------------------------------------------------------------------------
 # Database isolation
 # ---------------------------------------------------------------------------
+
 
 async def _reset_engine() -> None:
     """Dispose the cached engine and clear the module-level singletons.

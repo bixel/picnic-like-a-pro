@@ -30,7 +30,7 @@ All database access goes through **SQLAlchemy 2.0** with the async API.
 ```python
 async with get_db() as session:
     await db.some_write(session, ...)
-    await session.commit()        # caller's responsibility
+    await session.commit()  # caller's responsibility
 ```
 
 `save_checkpoint()` is the only query helper that commits internally — it is

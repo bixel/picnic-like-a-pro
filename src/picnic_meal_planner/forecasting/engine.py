@@ -91,7 +91,8 @@ def get_reorder_due(all_stats: list[dict]) -> list[dict]:
     """Return products whose reorder interval has already elapsed (urgency >= 1.0)."""
     enriched = [compute_urgency(s) for s in all_stats]
     overdue = [
-        item for item in enriched
+        item
+        for item in enriched
         if item.get("urgency_score") is not None and item["urgency_score"] >= 1.0
     ]
     overdue.sort(key=lambda x: x["urgency_score"], reverse=True)

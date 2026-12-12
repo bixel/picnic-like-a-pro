@@ -136,6 +136,7 @@ def token_of(api) -> str | None:
 # Token store
 # ---------------------------------------------------------------------------
 
+
 async def load_token() -> str | None:
     try:
         async with db.get_db() as session:
@@ -166,6 +167,7 @@ async def clear_token(*, only_if: str | None = None) -> int:
 # ---------------------------------------------------------------------------
 # Login flow
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class _Pending:

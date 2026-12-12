@@ -19,6 +19,7 @@ from picnic_meal_planner import bot, history, llm
 # Fakes
 # ---------------------------------------------------------------------------
 
+
 def _TextBlock(text: str) -> dict:
     """A text block as llm.create_message returns it (already plain dicts)."""
     return {"type": "text", "text": text}
@@ -91,6 +92,7 @@ def _make_context():
 # _run_llm
 # ---------------------------------------------------------------------------
 
+
 class TestRunLlm:
     async def test_returns_plain_text_reply(self, fake_llm):
         fake_llm([_reply([_TextBlock("Hi there!")])])
@@ -150,9 +152,7 @@ class TestRunLlm:
     ):
         monkeypatch.setattr(history, "MAX_HISTORY_MESSAGES", 4)
         client = fake_llm([_reply([_TextBlock("ok")])])
-        history._contexts[5] = [
-            {"role": "user", "content": f"m{i}"} for i in range(10)
-        ]
+        history._contexts[5] = [{"role": "user", "content": f"m{i}"} for i in range(10)]
         history._loaded_chats.add(5)
         await bot._run_llm(5, "newest")
         assert len(client.calls[0]["messages"]) <= 4
@@ -206,11 +206,13 @@ class TestRunLlmModelSelection:
         """The switch lands between two requests of one turn; both must use
         the model the turn started with. Fails if the lookup moves into the
         loop."""
-        client = fake_llm([
-            _reply([_ToolUseBlock("get_categories", {})], stop_reason="tool_use"),
-            _reply([_TextBlock("done")]),
-            _reply([_TextBlock("next")]),
-        ])
+        client = fake_llm(
+            [
+                _reply([_ToolUseBlock("get_categories", {})], stop_reason="tool_use"),
+                _reply([_TextBlock("done")]),
+                _reply([_TextBlock("next")]),
+            ]
+        )
         await llm.set_chat_model(1, "openai/gpt-5")
 
         async def tool_that_switches_model(name, input_data):
@@ -235,16 +237,33 @@ class TestRunLlmThroughTheRealAdapter:
         from openai.types.chat import ChatCompletion
 
         def completion(message: dict, finish: str) -> ChatCompletion:
-            return ChatCompletion.model_validate({
-                "id": "g", "object": "chat.completion", "created": 0, "model": "m",
-                "choices": [{"index": 0, "message": message, "finish_reason": finish}],
-            })
+            return ChatCompletion.model_validate(
+                {
+                    "id": "g",
+                    "object": "chat.completion",
+                    "created": 0,
+                    "model": "m",
+                    "choices": [
+                        {"index": 0, "message": message, "finish_reason": finish}
+                    ],
+                }
+            )
 
         queue = [
-            completion({"role": "assistant", "content": None, "tool_calls": [{
-                "id": "c1", "type": "function",
-                "function": {"name": "get_cart", "arguments": "{not json"},
-            }]}, "tool_calls"),
+            completion(
+                {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "c1",
+                            "type": "function",
+                            "function": {"name": "get_cart", "arguments": "{not json"},
+                        }
+                    ],
+                },
+                "tool_calls",
+            ),
             completion({"role": "assistant", "content": "Sorry, retrying."}, "stop"),
         ]
         sent: list[list[dict]] = []
@@ -277,14 +296,21 @@ class TestRunLlmRequestLog:
 
         class _Completions:
             async def create(self, **_kwargs):
-                return ChatCompletion.model_validate({
-                    "id": "g", "object": "chat.completion", "created": 0,
-                    "model": "m",
-                    "choices": [{
-                        "index": 0, "finish_reason": "stop",
-                        "message": {"role": "assistant", "content": "Noted."},
-                    }],
-                })
+                return ChatCompletion.model_validate(
+                    {
+                        "id": "g",
+                        "object": "chat.completion",
+                        "created": 0,
+                        "model": "m",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "finish_reason": "stop",
+                                "message": {"role": "assistant", "content": "Noted."},
+                            }
+                        ],
+                    }
+                )
 
         client = MagicMock()
         client.chat.completions = _Completions()
@@ -321,17 +347,21 @@ class TestRunLlmRequestLog:
 
 class TestRunLlmToolUse:
     async def test_executes_tool_then_returns_final_text(self, fake_llm, db_path):
-        fake_llm([
-            _reply([_ToolUseBlock("get_categories", {})], stop_reason="tool_use"),
-            _reply([_TextBlock("Here are the categories.")]),
-        ])
+        fake_llm(
+            [
+                _reply([_ToolUseBlock("get_categories", {})], stop_reason="tool_use"),
+                _reply([_TextBlock("Here are the categories.")]),
+            ]
+        )
         assert await bot._run_llm(1, "categories?") == "Here are the categories."
 
     async def test_tool_result_is_appended_to_messages(self, fake_llm, db_path):
-        client = fake_llm([
-            _reply([_ToolUseBlock("get_categories", {})], stop_reason="tool_use"),
-            _reply([_TextBlock("done")]),
-        ])
+        client = fake_llm(
+            [
+                _reply([_ToolUseBlock("get_categories", {})], stop_reason="tool_use"),
+                _reply([_TextBlock("done")]),
+            ]
+        )
         await bot._run_llm(1, "categories?")
         second_call_messages = client.calls[1]["messages"]
         tool_result_msg = second_call_messages[-1]
@@ -340,32 +370,40 @@ class TestRunLlmToolUse:
         assert tool_result_msg["content"][0]["tool_use_id"] == "tu_1"
 
     async def test_multiple_tools_in_one_turn(self, fake_llm, db_path):
-        client = fake_llm([
-            _reply(
-                [
-                    _ToolUseBlock("get_categories", {}, id="tu_1"),
-                    _ToolUseBlock("get_delivery_slots", {}, id="tu_2"),
-                ],
-                stop_reason="tool_use",
-            ),
-            _reply([_TextBlock("both done")]),
-        ])
+        client = fake_llm(
+            [
+                _reply(
+                    [
+                        _ToolUseBlock("get_categories", {}, id="tu_1"),
+                        _ToolUseBlock("get_delivery_slots", {}, id="tu_2"),
+                    ],
+                    stop_reason="tool_use",
+                ),
+                _reply([_TextBlock("both done")]),
+            ]
+        )
         assert await bot._run_llm(1, "go") == "both done"
         assert len(client.calls[1]["messages"][-1]["content"]) == 2
 
     async def test_consecutive_tool_rounds(self, fake_llm, db_path):
-        fake_llm([
-            _reply([_ToolUseBlock("get_categories", {})], stop_reason="tool_use"),
-            _reply([_ToolUseBlock("get_delivery_slots", {})], stop_reason="tool_use"),
-            _reply([_TextBlock("finally")]),
-        ])
+        fake_llm(
+            [
+                _reply([_ToolUseBlock("get_categories", {})], stop_reason="tool_use"),
+                _reply(
+                    [_ToolUseBlock("get_delivery_slots", {})], stop_reason="tool_use"
+                ),
+                _reply([_TextBlock("finally")]),
+            ]
+        )
         assert await bot._run_llm(1, "go") == "finally"
 
     async def test_failing_tool_does_not_break_loop(self, fake_llm, db_path):
-        fake_llm([
-            _reply([_ToolUseBlock("nonexistent_tool", {})], stop_reason="tool_use"),
-            _reply([_TextBlock("recovered")]),
-        ])
+        fake_llm(
+            [
+                _reply([_ToolUseBlock("nonexistent_tool", {})], stop_reason="tool_use"),
+                _reply([_TextBlock("recovered")]),
+            ]
+        )
         assert await bot._run_llm(1, "go") == "recovered"
 
 
@@ -381,10 +419,14 @@ class TestRunLlmUnfinishedTurns:
     """
 
     async def test_truncated_tool_use_is_not_persisted(self, fake_llm, db_path):
-        fake_llm([_reply(
-            [_TextBlock("let me look"), _ToolUseBlock("get_cart", {})],
-            stop_reason="max_tokens",
-        )])
+        fake_llm(
+            [
+                _reply(
+                    [_TextBlock("let me look"), _ToolUseBlock("get_cart", {})],
+                    stop_reason="max_tokens",
+                )
+            ]
+        )
         await bot._run_llm(100, "what's in the cart?")
 
         history._reset_caches()
@@ -392,20 +434,25 @@ class TestRunLlmUnfinishedTurns:
         assert await history.list_turns(100) == []
 
     async def test_truncated_tool_use_tells_the_user(self, fake_llm, db_path):
-        fake_llm([_reply(
-            [_ToolUseBlock("get_cart", {})], stop_reason="max_tokens",
-        )])
+        fake_llm(
+            [
+                _reply(
+                    [_ToolUseBlock("get_cart", {})],
+                    stop_reason="max_tokens",
+                )
+            ]
+        )
         reply = await bot._run_llm(100, "hi")
         assert "ran out of room" in reply.lower()
 
-    async def test_chat_still_works_after_a_truncated_turn(
-        self, fake_llm, db_path
-    ):
+    async def test_chat_still_works_after_a_truncated_turn(self, fake_llm, db_path):
         """The proof that the poisoning is gone: the next turn succeeds."""
-        client = fake_llm([
-            _reply([_ToolUseBlock("get_cart", {})], stop_reason="max_tokens"),
-            _reply([_TextBlock("all good")]),
-        ])
+        client = fake_llm(
+            [
+                _reply([_ToolUseBlock("get_cart", {})], stop_reason="max_tokens"),
+                _reply([_TextBlock("all good")]),
+            ]
+        )
         await bot._run_llm(100, "first")
         assert await bot._run_llm(100, "second") == "all good"
 
@@ -416,7 +463,7 @@ class TestRunLlmUnfinishedTurns:
             and any(b.get("type") == "tool_use" for b in m["content"])
             for m in sent
         )
-        assert len(await history.list_turns(100)) == 1   # only the good turn
+        assert len(await history.list_turns(100)) == 1  # only the good turn
 
     async def test_empty_response_is_not_persisted(self, fake_llm, db_path):
         fake_llm([_reply([])])
@@ -428,6 +475,7 @@ class TestRunLlmUnfinishedTurns:
 # ---------------------------------------------------------------------------
 # _chat handler
 # ---------------------------------------------------------------------------
+
 
 class TestChatHandler:
     async def test_authorised_user_gets_reply(self, fake_llm, monkeypatch):
@@ -479,6 +527,7 @@ class TestChatHandler:
 # ---------------------------------------------------------------------------
 # Command handlers
 # ---------------------------------------------------------------------------
+
 
 class TestCommandHandlers:
     async def test_start_lists_commands(self, monkeypatch):
@@ -668,6 +717,7 @@ class TestPrivacyCommand:
 # Entry point
 # ---------------------------------------------------------------------------
 
+
 class TestMain:
     def test_registers_handlers_and_starts_polling(self, monkeypatch):
         monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "test-token")
@@ -716,7 +766,9 @@ class TestPostInit:
 
         async with engine_mod.get_engine().begin() as conn:
             await conn.exec_driver_sql("ALTER TABLE chat_settings DROP COLUMN model")
-        with pytest.raises(bot.SchemaOutOfDateError, match="alembic upgrade head") as exc:
+        with pytest.raises(
+            bot.SchemaOutOfDateError, match="alembic upgrade head"
+        ) as exc:
             await bot._post_init(MagicMock())
         assert "chat_settings.model" in str(exc.value)
 
@@ -785,6 +837,7 @@ class TestPostInit:
 # Typing indicator keep-alive
 # ---------------------------------------------------------------------------
 
+
 class TestKeepTyping:
     async def test_typing_is_refreshed_while_work_runs(self, monkeypatch):
         monkeypatch.setattr(bot, "TYPING_REFRESH_SECONDS", 0.01)
@@ -812,7 +865,9 @@ class TestKeepTyping:
         await asyncio.sleep(0.05)
         assert context.bot.send_chat_action.await_count == count
 
-    async def test_failed_typing_action_does_not_break_the_reply(self, fake_llm, monkeypatch):
+    async def test_failed_typing_action_does_not_break_the_reply(
+        self, fake_llm, monkeypatch
+    ):
         monkeypatch.setenv("ALLOW_ALL_USERS", "true")
         fake_llm([_reply([_TextBlock("ok")])])
         update, context = _make_update(), _make_context()

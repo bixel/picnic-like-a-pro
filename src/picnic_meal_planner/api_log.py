@@ -185,9 +185,7 @@ class HttpCapture:
     status_code: int | None = None
     error: BaseException | None = None
     started_perf: float = field(default_factory=time.perf_counter)
-    requested_at: str = field(
-        default_factory=lambda: datetime.now(UTC).isoformat()
-    )
+    requested_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
 
 @dataclass

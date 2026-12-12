@@ -36,7 +36,9 @@ class TestSearch:
             assert {"id", "name", "price"} <= item.keys()
 
     def test_search_is_case_insensitive(self, api):
-        assert len(api.search("melk")[0]["items"]) == len(api.search("MELK")[0]["items"])
+        assert len(api.search("melk")[0]["items"]) == len(
+            api.search("MELK")[0]["items"]
+        )
 
     def test_search_partial_match(self, api):
         ids = [it["id"] for it in api.search("brood")[0]["items"]]
@@ -100,7 +102,7 @@ class TestCart:
         assert api.get_cart()["total_price"] == 238
 
     def test_total_price_across_products(self, api):
-        api.add_product("p_milk_whole", count=2)   # 238
+        api.add_product("p_milk_whole", count=2)  # 238
         api.add_product("p_bread_whole", count=1)  # 199
         assert api.get_cart()["total_price"] == 437
 
@@ -165,7 +167,12 @@ class TestDeliverySlots:
 
     def test_slots_have_required_fields(self, api):
         for slot in api.get_delivery_slots()["delivery_slots"]:
-            assert {"slot_id", "window_start", "window_end", "is_available"} <= slot.keys()
+            assert {
+                "slot_id",
+                "window_start",
+                "window_end",
+                "is_available",
+            } <= slot.keys()
 
     def test_slots_are_in_the_future(self, api):
         now = datetime.now(UTC).isoformat()

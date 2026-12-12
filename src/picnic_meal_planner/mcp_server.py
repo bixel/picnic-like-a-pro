@@ -41,6 +41,7 @@ mcp = FastMCP(
 # Picnic API tools
 # ---------------------------------------------------------------------------
 
+
 @mcp.tool()
 async def search_products(query: str, limit: int = 10) -> list[dict]:
     """Search the Picnic product catalog.
@@ -138,8 +139,11 @@ async def get_delivery_slots() -> list[dict]:
 # Order history & DB tools
 # ---------------------------------------------------------------------------
 
+
 @mcp.tool()
-async def get_order_history(limit: int = 10, days_back: int | None = None) -> list[dict]:
+async def get_order_history(
+    limit: int = 10, days_back: int | None = None
+) -> list[dict]:
     """Return recent orders with their line items from the local database.
 
     Args:
@@ -190,8 +194,7 @@ async def record_order(
     """
     ordered_at = datetime.now(UTC).isoformat()
     total_price = sum(
-        (item.get("unit_price") or 0) * item.get("quantity", 1)
-        for item in items
+        (item.get("unit_price") or 0) * item.get("quantity", 1) for item in items
     )
     async with db.get_db() as conn:
         order_id = await db.insert_order(
@@ -216,6 +219,7 @@ async def record_order(
 # ---------------------------------------------------------------------------
 # Forecasting tools
 # ---------------------------------------------------------------------------
+
 
 @mcp.tool()
 async def forecast_order(horizon_days: int = 7) -> list[dict]:
@@ -246,6 +250,7 @@ async def get_reorder_due() -> list[dict]:
 # ---------------------------------------------------------------------------
 # Reporting tools (shared aggregation with the reporting web app)
 # ---------------------------------------------------------------------------
+
 
 def _parse_report_date(value: str | None, name: str) -> date | None:
     """Parse a strict optional MCP date bound, unlike lenient stored timestamps."""
@@ -338,6 +343,7 @@ async def get_report_timeseries(
 # In-process helpers for bot.py
 # ---------------------------------------------------------------------------
 
+
 def get_tool_schemas() -> list[dict]:
     """Return Anthropic-compatible tool schemas for all registered MCP tools.
 
@@ -384,6 +390,7 @@ async def call_tool(name: str, input_data: dict):
 # Entry point
 # ---------------------------------------------------------------------------
 
+
 def main() -> None:
     try:
         asyncio.run(ensure_schema("the MCP server"))
@@ -399,7 +406,9 @@ def main() -> None:
         port = int(os.getenv("MCP_PORT", "8000"))
         mcp.run(transport=transport, host=host, port=port)
     else:
-        raise ValueError(f"Unknown MCP_TRANSPORT: {transport!r}. Use stdio, sse, or http.")
+        raise ValueError(
+            f"Unknown MCP_TRANSPORT: {transport!r}. Use stdio, sse, or http."
+        )
 
 
 if __name__ == "__main__":

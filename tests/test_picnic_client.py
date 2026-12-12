@@ -47,7 +47,13 @@ class TestNormaliseProduct:
 
     def test_all_required_keys_present(self):
         result = picnic._normalise_product({"id": "p1", "price": 100})
-        assert {"id", "name", "unit_price", "unit_quantity", "image_id"} <= result.keys()
+        assert {
+            "id",
+            "name",
+            "unit_price",
+            "unit_quantity",
+            "image_id",
+        } <= result.keys()
 
 
 class TestSearchProducts:
@@ -64,7 +70,7 @@ class TestSearchProducts:
 
     async def test_results_are_normalised(self):
         for r in await picnic.search_products("melk"):
-            assert "unit_price" in r     # normalised key, not raw "price"
+            assert "unit_price" in r  # normalised key, not raw "price"
 
     async def test_empty_query_returns_empty(self):
         assert await picnic.search_products("") == []
@@ -76,7 +82,9 @@ class TestSearchProducts:
 class TestGetCategoryIds:
     async def test_mock_product(self):
         _l1_id, l2_id, l3_id = await picnic.get_category_ids("p_milk_whole")
-        assert await picnic.get_l3_names(l2_id, l3_id) == {l3_id: "Zuivel, Eieren & Boter"}
+        assert await picnic.get_l3_names(l2_id, l3_id) == {
+            l3_id: "Zuivel, Eieren & Boter"
+        }
 
     async def test_unknown_product_is_none(self):
         assert await picnic.get_category_ids("p_nonexistent") is None
@@ -84,9 +92,21 @@ class TestGetCategoryIds:
     async def test_reads_the_ids_from_the_product_page(self, monkeypatch):
         from python_picnic_api2.models import Article
 
-        product_page = {"children": [{"id": "category-button", "pml": {"component": {
-            "onPress": {"actionType": "OPEN", "target": "app.picnic://categories/10/l2/20/l3/30"},
-        }}}]}
+        product_page = {
+            "children": [
+                {
+                    "id": "category-button",
+                    "pml": {
+                        "component": {
+                            "onPress": {
+                                "actionType": "OPEN",
+                                "target": "app.picnic://categories/10/l2/20/l3/30",
+                            },
+                        }
+                    },
+                }
+            ]
+        }
 
         class Api:
             def get_article(self, article_id):
@@ -151,11 +171,15 @@ class TestGetArticlePrice:
 
 class TestGetL3Names:
     async def test_names_every_l3_on_the_l2_page(self, monkeypatch):
-        l2_page = {"children": [
-            {"id": f"vertical-article-tiles-sub-header-{l3}",
-             "pml": {"component": {"accessibilityLabel": name}}}
-            for l3, name in ((30, "Alkoholfrei"), (31, "Pils"))
-        ]}
+        l2_page = {
+            "children": [
+                {
+                    "id": f"vertical-article-tiles-sub-header-{l3}",
+                    "pml": {"component": {"accessibilityLabel": name}},
+                }
+                for l3, name in ((30, "Alkoholfrei"), (31, "Pils"))
+            ]
+        }
         paths = []
 
         class Api:
@@ -165,14 +189,21 @@ class TestGetL3Names:
 
         monkeypatch.setattr(picnic, "_client", Api())
         assert await picnic.get_l3_names(20, 30) == {30: "Alkoholfrei", 31: "Pils"}
-        assert paths == ["/pages/L2-category-page-root?category_id=20&l3_category_id=30"]
+        assert paths == [
+            "/pages/L2-category-page-root?category_id=20&l3_category_id=30"
+        ]
 
     async def test_an_l1_page_names_the_l1_and_its_l2s(self, monkeypatch):
-        l1_page = {"header": {"type": "STATIC", "title": "Cerealien"}, "children": [
-            {"id": f"core-list-item-category-{l2}",
-             "pml": {"component": {"accessibilityLabel": name}}}
-            for l2, name in ((20, "Honig"), ("CustomCatLvl2Pos2", "Für dich"))
-        ]}
+        l1_page = {
+            "header": {"type": "STATIC", "title": "Cerealien"},
+            "children": [
+                {
+                    "id": f"core-list-item-category-{l2}",
+                    "pml": {"component": {"accessibilityLabel": name}},
+                }
+                for l2, name in ((20, "Honig"), ("CustomCatLvl2Pos2", "Für dich"))
+            ],
+        }
         paths = []
 
         class Api:
@@ -195,8 +226,14 @@ class TestGetL3Names:
     async def test_a_page_without_the_l3_still_names_the_others(self, monkeypatch):
         class Api:
             def _get(self, path, add_picnic_headers=False):
-                return {"children": [{"id": "vertical-article-tiles-sub-header-31",
-                                      "pml": {"component": {"accessibilityLabel": "Pils"}}}]}
+                return {
+                    "children": [
+                        {
+                            "id": "vertical-article-tiles-sub-header-31",
+                            "pml": {"component": {"accessibilityLabel": "Pils"}},
+                        }
+                    ]
+                }
 
         monkeypatch.setattr(picnic, "_client", Api())
         assert await picnic.get_l3_names(20, 30) == {31: "Pils"}
@@ -213,7 +250,9 @@ class TestGetCart:
 
 class TestAddToCart:
     async def test_adds_item(self):
-        assert (await picnic.add_to_cart("p_milk_whole", quantity=2))["total_count"] == 2
+        assert (await picnic.add_to_cart("p_milk_whole", quantity=2))[
+            "total_count"
+        ] == 2
 
     async def test_default_quantity_is_one(self):
         assert (await picnic.add_to_cart("p_milk_whole"))["total_count"] == 1
@@ -334,10 +373,14 @@ class TestRealLibraryModels:
     async def test_search_result_model_is_normalised(self, real):
         from python_picnic_api2 import SearchResult, SearchResultItem
 
-        real.search = lambda q: SearchResult(items=[
-            SearchResultItem(id="s1", name="Milk", display_price=119, unit_quantity="1 l"),
-            SearchResultItem(id="s2", name="Butter"),
-        ])
+        real.search = lambda q: SearchResult(
+            items=[
+                SearchResultItem(
+                    id="s1", name="Milk", display_price=119, unit_quantity="1 l"
+                ),
+                SearchResultItem(id="s2", name="Butter"),
+            ]
+        )
         results = await picnic.search_products("milk", limit=5)
         assert [r["id"] for r in results] == ["s1", "s2"]
         assert results[0]["unit_price"] == 119
@@ -421,7 +464,7 @@ REAL_DELIVERY = {
 class TestDeliveryLineItems:
     def test_real_payload_uses_article_not_order_line(self):
         [item] = picnic.delivery_line_items(REAL_DELIVERY)
-        assert item["product"]["id"] == "s1021945"       # not the line id "2528"
+        assert item["product"]["id"] == "s1021945"  # not the line id "2528"
         assert item["product"]["name"] == "Edeka Herzstücke Brioche Burger Buns"
         assert item["product"]["unit_quantity"] == "4 Stück"
         assert item["product"]["image_id"] == "img1"
@@ -441,8 +484,11 @@ class TestDeliveryLineItems:
             "price": 299,
             "decorators": [{"type": "PRICE", "display_price": 199}],
             "items": [
-                {"id": "s1", "price": 432199,
-                 "decorators": [{"type": "QUANTITY", "quantity": 1}]},
+                {
+                    "id": "s1",
+                    "price": 432199,
+                    "decorators": [{"type": "QUANTITY", "quantity": 1}],
+                },
             ],
         }
         [item] = picnic.delivery_line_items({"orders": [{"items": [line]}]})
@@ -458,12 +504,21 @@ class TestDeliveryLineItems:
                 {"type": "PROMO", "text": "3 für 5.99€"},
             ],
             "items": [
-                {"id": "s1024698", "price": 432199,
-                 "decorators": [{"type": "QUANTITY", "quantity": 1}]},
-                {"id": "s1030505", "price": 432199,
-                 "decorators": [{"type": "QUANTITY", "quantity": 1}]},
-                {"id": "s1030462", "price": 432199,
-                 "decorators": [{"type": "QUANTITY", "quantity": 1}]},
+                {
+                    "id": "s1024698",
+                    "price": 432199,
+                    "decorators": [{"type": "QUANTITY", "quantity": 1}],
+                },
+                {
+                    "id": "s1030505",
+                    "price": 432199,
+                    "decorators": [{"type": "QUANTITY", "quantity": 1}],
+                },
+                {
+                    "id": "s1030462",
+                    "price": 432199,
+                    "decorators": [{"type": "QUANTITY", "quantity": 1}],
+                },
             ],
         }
         items = picnic.delivery_line_items({"orders": [{"items": [line]}]})
@@ -477,8 +532,16 @@ class TestDeliveryLineItems:
         line = {
             "price": 999,
             "items": [
-                {"id": "a", "price": 100, "decorators": [{"type": "QUANTITY", "quantity": 1}]},
-                {"id": "b", "price": 250, "decorators": [{"type": "QUANTITY", "quantity": 1}]},
+                {
+                    "id": "a",
+                    "price": 100,
+                    "decorators": [{"type": "QUANTITY", "quantity": 1}],
+                },
+                {
+                    "id": "b",
+                    "price": 250,
+                    "decorators": [{"type": "QUANTITY", "quantity": 1}],
+                },
             ],
         }
         items = picnic.delivery_line_items({"orders": [{"items": [line]}]})
@@ -488,8 +551,11 @@ class TestDeliveryLineItems:
         # No line-level price and no PRICE decorator: keep the article's price.
         line = {
             "items": [
-                {"id": "s1", "price": 189,
-                 "decorators": [{"type": "QUANTITY", "quantity": 2}]},
+                {
+                    "id": "s1",
+                    "price": 189,
+                    "decorators": [{"type": "QUANTITY", "quantity": 2}],
+                },
             ],
         }
         [item] = picnic.delivery_line_items({"orders": [{"items": [line]}]})
@@ -499,8 +565,11 @@ class TestDeliveryLineItems:
         # The 432199 placeholder is never stored, even via the fallback.
         line = {
             "items": [
-                {"id": "s1", "price": 432199,
-                 "decorators": [{"type": "QUANTITY", "quantity": 1}]},
+                {
+                    "id": "s1",
+                    "price": 432199,
+                    "decorators": [{"type": "QUANTITY", "quantity": 1}],
+                },
             ],
         }
         [item] = picnic.delivery_line_items({"orders": [{"items": [line]}]})
@@ -509,10 +578,16 @@ class TestDeliveryLineItems:
     def test_nested_mixed_line_without_line_price_uses_each_article_price(self):
         line = {
             "items": [
-                {"id": "a", "price": 100,
-                 "decorators": [{"type": "QUANTITY", "quantity": 1}]},
-                {"id": "b", "price": 250,
-                 "decorators": [{"type": "QUANTITY", "quantity": 1}]},
+                {
+                    "id": "a",
+                    "price": 100,
+                    "decorators": [{"type": "QUANTITY", "quantity": 1}],
+                },
+                {
+                    "id": "b",
+                    "price": 250,
+                    "decorators": [{"type": "QUANTITY", "quantity": 1}],
+                },
             ],
         }
         items = picnic.delivery_line_items({"orders": [{"items": [line]}]})
@@ -537,11 +612,17 @@ class TestDeliveryLineItems:
         from python_picnic_api2 import Delivery
 
         detail = picnic._plain(Delivery.from_api(REAL_DELIVERY))
-        assert [i["product"]["id"] for i in picnic.delivery_line_items(detail)] == ["s1021945"]
+        assert [i["product"]["id"] for i in picnic.delivery_line_items(detail)] == [
+            "s1021945"
+        ]
 
     def test_legacy_wrapper_keeps_count_and_paid_price(self):
         """``{"product": {...}, "count", "unit_price"}``, as the old importer read it."""
-        line = {"product": {"id": "p_milk", "price": 189}, "count": 3, "unit_price": 169}
+        line = {
+            "product": {"id": "p_milk", "price": 189},
+            "count": 3,
+            "unit_price": 169,
+        }
         [item] = picnic.delivery_line_items({"orders": [{"items": [line]}]})
         assert item["product"]["id"] == "p_milk"
         assert item["quantity"] == 3
@@ -561,8 +642,16 @@ class TestDeliverySummaryFields:
         assert fields["delivered_at"] is None
 
     def test_delivery_time_object_uses_start(self):
-        detail = {"delivery_time": {"start": "2026-07-15T14:30:00", "end": "2026-07-15T14:40:00"}}
-        assert picnic.delivery_summary_fields(detail)["delivered_at"] == "2026-07-15T14:30:00"
+        detail = {
+            "delivery_time": {
+                "start": "2026-07-15T14:30:00",
+                "end": "2026-07-15T14:40:00",
+            }
+        }
+        assert (
+            picnic.delivery_summary_fields(detail)["delivered_at"]
+            == "2026-07-15T14:30:00"
+        )
 
     def test_null_slot_does_not_crash(self):
         assert picnic.delivery_summary_fields({"slot": None})["ordered_at"] == ""
@@ -578,7 +667,9 @@ class TestDeliverySummaryFields:
 class TestDeliveryId:
     def test_id_wins_over_delivery_id(self):
         # The order the importer has always keyed checkpoints and orders by.
-        assert picnic.delivery_id({"id": "a", "delivery_id": "b", "order_id": "c"}) == "a"
+        assert (
+            picnic.delivery_id({"id": "a", "delivery_id": "b", "order_id": "c"}) == "a"
+        )
 
     def test_falls_back_to_delivery_id(self):
         assert picnic.delivery_id({"delivery_id": "b", "order_id": "c"}) == "b"
@@ -600,12 +691,15 @@ class TestDeliveryUnusableReason:
         detail = await picnic.get_delivery(deliveries[0]["id"])
         assert picnic.delivery_unusable_reason(detail) is None
 
-    @pytest.mark.parametrize("detail", [
-        {},
-        {"error": {"code": "DELIVERY_NOT_FOUND"}},
-        {**REAL_DELIVERY, "creation_time": None, "slot": None},
-        {**REAL_DELIVERY, "orders": [{"items": []}]},
-    ])
+    @pytest.mark.parametrize(
+        "detail",
+        [
+            {},
+            {"error": {"code": "DELIVERY_NOT_FOUND"}},
+            {**REAL_DELIVERY, "creation_time": None, "slot": None},
+            {**REAL_DELIVERY, "orders": [{"items": []}]},
+        ],
+    )
     def test_unusable_payloads(self, detail):
         assert picnic.delivery_unusable_reason(detail)
 
@@ -613,6 +707,7 @@ class TestDeliveryUnusableReason:
 # ---------------------------------------------------------------------------
 # Request logging (api_log)
 # ---------------------------------------------------------------------------
+
 
 async def _rows() -> list[dict]:
     async with db.get_db() as session:
@@ -696,7 +791,9 @@ class TestRateLimits:
         return api
 
     async def test_an_html_403_is_a_block(self, monkeypatch):
-        monkeypatch.setattr(picnic, "_client", self._api(403, b"<html>Forbidden</html>"))
+        monkeypatch.setattr(
+            picnic, "_client", self._api(403, b"<html>Forbidden</html>")
+        )
         with pytest.raises(picnic.PicnicRateLimited) as raised:
             await picnic.get_l1_names(10)
         assert (raised.value.status, raised.value.retry_after) == (403, None)
@@ -711,12 +808,16 @@ class TestRateLimits:
     async def test_a_missing_page_is_an_ordinary_error(self, monkeypatch):
         import requests
 
-        monkeypatch.setattr(picnic, "_client", self._api(404, b"<html>Not found</html>"))
+        monkeypatch.setattr(
+            picnic, "_client", self._api(404, b"<html>Not found</html>")
+        )
         with pytest.raises(requests.exceptions.JSONDecodeError):
             await picnic.get_l1_names(10)
 
     async def test_a_json_403_is_not_a_block(self, monkeypatch):
-        monkeypatch.setattr(picnic, "_client", self._api(403, b'{"error": {"code": "X"}}'))
+        monkeypatch.setattr(
+            picnic, "_client", self._api(403, b'{"error": {"code": "X"}}')
+        )
         assert await picnic.get_l1_names(10) == (None, {})
 
     def test_retry_after_as_a_date(self):

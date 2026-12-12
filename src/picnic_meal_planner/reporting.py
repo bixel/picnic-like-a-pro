@@ -68,7 +68,11 @@ def order_days(
     days = {}
     for order in orders:
         day = parse_day(order["date"])
-        if day is None or (date_from and day < date_from) or (date_to and day > date_to):
+        if (
+            day is None
+            or (date_from and day < date_from)
+            or (date_to and day > date_to)
+        ):
             continue
         days[order["id"]] = day
     return days
@@ -141,7 +145,9 @@ def hierarchy(lines: list[Line], products: list[dict]) -> dict:
     return node(())
 
 
-def select_node(products: list[dict], level: str, node_id: str) -> tuple[list[dict], set[str]] | None:
+def select_node(
+    products: list[dict], level: str, node_id: str
+) -> tuple[list[dict], set[str]] | None:
     """The breadcrumb path to a node and the ids of the products below it.
 
     ``None`` when no product sits under such a node.  The path excludes the
