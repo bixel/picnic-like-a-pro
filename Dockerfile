@@ -9,6 +9,16 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 # ---------------------------------------------------------------------------
+# Stage 1b: build the reporting UI (frontend/dist), served by `uv run web`
+# ---------------------------------------------------------------------------
+FROM node:22-bookworm-slim AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# ---------------------------------------------------------------------------
 # Stage 2: test image (dev dependencies + test suite)
 #
 # Built explicitly with `--target test`; a plain `docker build` must keep
@@ -50,6 +60,9 @@ COPY pyproject.toml ./
 # can be run inside the container.
 COPY alembic.ini ./
 COPY alembic/ ./alembic/
+# The reporting UI; the same image runs it with `command: ["web"]`
+# (WEB_STATIC_DIR defaults to frontend/dist, relative to /app).
+COPY --from=frontend /frontend/dist ./frontend/dist
 
 ENV PATH="/app/.venv/bin:$PATH"
 RUN mkdir -p /app/data

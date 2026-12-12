@@ -1,0 +1,13 @@
+# Keep local build output, data and secrets out of the build context.
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.coverage*
+htmlcov
+data
+.env
+.env.*
+!.env.test
+frontend/node_modules
+frontend/dist

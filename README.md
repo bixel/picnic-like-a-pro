@@ -18,7 +18,7 @@ A family meal planner and grocery assistant Telegram bot powered by an LLM of yo
 10. [Automated CI/CD Deployment](#10-automated-cicd-deployment)
 11. [Useful Commands](#11-useful-commands)
 12. [Troubleshooting](#12-troubleshooting)
-13. [Order Reports (local)](#13-order-reports-local)
+13. [Order Reports](#13-order-reports)
 14. [Run the Bot Locally](#14-run-the-bot-locally)
 
 ---
@@ -425,12 +425,12 @@ docker compose run --rm picnic-bot python scripts/import_history.py
 
 ---
 
-## 13. Order Reports (local)
+## 13. Order Reports
 
 A small web UI shows what you spend over time: the Picnic category tree on the
-left, and a chart of the selected category or product on the right. It runs on
-your own machine, next to the bot, on the same database file. It is not part of
-the Docker image yet.
+left, and a chart of the selected category or product on the right. It reads
+the bot's database file. Run it on your own machine (below), or on the VPS
+behind your reverse proxy ([13a](#13a-on-the-vps-behind-a-reverse-proxy-optional)).
 
 You need [uv](https://docs.astral.sh/uv/) and Node.js 22.
 
@@ -468,6 +468,63 @@ restarted once after pulling this change so it knows `/report`.
 
 Category names appear once `scripts/import_history.py` has looked them up;
 until then a category is shown as "Category 1234".
+
+### 13a. On the VPS, behind a reverse proxy (optional)
+
+The image also contains the UI, so the VPS can run it as a second container,
+`picnic-web`, next to the bot. It is meant for an
+[nginx-proxy](https://github.com/nginx-proxy/nginx-proxy) +
+[acme-companion](https://github.com/nginx-proxy/acme-companion) setup that
+terminates TLS: the container publishes no port and announces itself with
+`VIRTUAL_HOST` / `LETSENCRYPT_HOST`. It shares the bot's volume, and it gets only
+the settings the web app needs, not your Picnic, Telegram or OpenRouter keys.
+
+1. Create the network the proxy and the container share, once:
+
+   ```bash
+   docker network create picnic-proxy
+   ```
+
+   Add it to the proxy container's `networks:` in the proxy's compose file, as
+   an external network (`picnic-proxy: { name: picnic-proxy, external: true }`),
+   and restart the proxy.
+
+2. Copy [`docker-compose.web.yml`](docker-compose.web.yml) next to your
+   `docker-compose.yml` in `~/picnic-bot`. If your image is not
+   `ghcr.io/bixel/picnic-like-a-pro`, set `GITHUB_REPOSITORY=owner/repo` in `.env`.
+
+3. Add to `~/picnic-bot/.env`:
+
+   ```bash
+   COMPOSE_FILE=docker-compose.yml:docker-compose.web.yml
+   WEB_VIRTUAL_HOST=plap.kehei.de
+   WEB_BASE_URL=https://plap.kehei.de
+   WEB_SESSION_SECRET=...        # output of: openssl rand -hex 32
+   LETSENCRYPT_EMAIL=you@example.com
+   ```
+
+   `COMPOSE_FILE` makes every `docker compose` command in that folder,
+   including the one the deploy workflow runs, include the UI. The bot reads
+   `WEB_BASE_URL` too, so `/report` sends links to the public address.
+
+4. Point the host name's DNS at the VPS, then start it:
+
+   ```bash
+   cd ~/picnic-bot && docker compose pull && docker compose up -d
+   ```
+
+   `picnic-web` refuses to start on an out-of-date database, just like the
+   bot. If its log says so, run
+   `docker compose run --rm picnic-bot alembic upgrade head`.
+
+Log in with `/report`, or print a link on the VPS without the bot:
+
+```bash
+docker compose run --rm picnic-bot python scripts/web_login.py
+```
+
+To turn it off again, remove the `COMPOSE_FILE` line and run
+`docker rm -f picnic-web`.
 
 ---
 

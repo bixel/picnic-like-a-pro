@@ -12,7 +12,7 @@
 
 .PHONY: help install api-types test test-fast coverage open-coverage wipe-test \
         test-docker test-docker-wipe \
-        prod-up prod-down prod-logs prod-pull \
+        prod-up prod-down prod-logs prod-pull web-up web-logs \
         mock-up mock-down mock-logs mock-seed mock-reset \
         status
 
@@ -32,6 +32,7 @@ help:
 	@echo ""
 	@echo "  PRODUCTION"
 	@echo "    make prod-up / prod-down / prod-logs / prod-pull"
+	@echo "    make web-up / web-logs  Reporting UI (docker-compose.web.yml, optional)"
 	@echo ""
 	@echo "  MOCK (persistent playground)"
 	@echo "    make mock-up / mock-down / mock-logs"
@@ -95,6 +96,16 @@ prod-logs:
 
 prod-pull:
 	docker compose pull && docker compose up -d && docker image prune -f
+
+# Optional reporting UI. Explicit -f, so these work whether or not .env sets
+# COMPOSE_FILE (which makes prod-up and prod-pull include it as well).
+WEB_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.web.yml
+
+web-up:
+	$(WEB_COMPOSE) up -d picnic-web
+
+web-logs:
+	$(WEB_COMPOSE) logs -f picnic-web
 
 # ---------------------------------------------------------------------------
 # Mock playground
