@@ -832,6 +832,17 @@
       }
     },
     {
+      "unique-id": "web-login-cli",
+      "node-type": "service",
+      "name": "Reporting login script",
+      "description": "Prints a one-time login link for the reporting UI without the bot, through the same web.login.create_login_link as /report, for a user from ALLOWED_TELEGRAM_USER_IDS (asks which when there are several).",
+      "metadata": {
+        "code": [
+          "scripts/web_login.py"
+        ]
+      }
+    },
+    {
       "unique-id": "preflight-cli",
       "node-type": "service",
       "name": "Preflight check",
@@ -1011,6 +1022,7 @@
             "chat-model-cli",
             "preflight-cli",
             "inspect-category-cli",
+            "web-login-cli",
             "github-actions",
             "vps-host"
           ]
@@ -1706,6 +1718,7 @@
             "chat-model-cli",
             "preflight-cli",
             "inspect-category-cli",
+            "web-login-cli",
             "reporting-web",
             "reporting-frontend"
           ]
@@ -1840,6 +1853,23 @@
         "connects": {
           "source": {
             "node": "telegram-bot"
+          },
+          "destination": {
+            "node": "db-access-layer"
+          }
+        }
+      },
+      "metadata": {
+        "transport": "in-process call"
+      }
+    },
+    {
+      "unique-id": "web-login-cli-creates-login-link",
+      "description": "create_login_link stores a hashed one-time token in web_login_tokens and the script prints the link. Like /report, the database (same DB_PATH as the web app) is the only hand-off.",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "web-login-cli"
           },
           "destination": {
             "node": "db-access-layer"

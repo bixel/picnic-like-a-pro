@@ -6,7 +6,7 @@ flows and controls, validated against the CALM 1.2 schema.
 
 | File | What it is |
 |---|---|
-| `picnic-like-a-pro.architecture.json` | The architecture: 36 nodes, 47 relationships, 5 flows, 19 controls |
+| `picnic-like-a-pro.architecture.json` | The architecture: 37 nodes, 48 relationships, 5 flows, 19 controls |
 | `controls/*.requirement.json` | JSON Schemas for the 5 control kinds; every control's `config` is validated against one |
 | `url-mapping.json` | Maps the controls' published `requirement-url`s to the local files, so validation works offline and before merge |
 | `diagrams/` | PNGs rendered by `calm docify` (overview + one per flow) |
@@ -96,6 +96,7 @@ hops (`metadata.transport: "in-process call"`).
 | `chat-model-cli` | service | `scripts/chat_model.py` | |
 | `preflight-cli` | service | `scripts/preflight.py` | |
 | `inspect-category-cli` | service | `scripts/inspect_category.py` | diagnostic dump of a product's category pages |
+| `web-login-cli` | service | `scripts/web_login.py` | prints a reporting-UI login link without the bot |
 | `reporting-web` | service | `web/app.py`, `web/login.py`, `access.py` | the FastAPI process (`uv run web`): read-only reports via `reporting-engine`, login links, session cookie; locally or in the optional picnic-web container of `docker-compose.web.yml` |
 | `reporting-frontend` | webclient | `frontend/` | the React app in the browser; only talks to `reporting-web` |
 | `web-login-tokens` | data-asset | table `web_login_tokens` | a credential while unused; only hashes are stored |
