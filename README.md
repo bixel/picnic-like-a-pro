@@ -453,6 +453,16 @@ replies with on the machine that runs `uv run web`. Telegram may not make a
 once and expires after 5 minutes. A session lasts 30 days; set
 `WEB_SESSION_SECRET` in `.env` so it survives a restart of the web app.
 
+Without the bot, print a link in the shell instead (same `.env` as `uv run web`):
+
+```bash
+uv run python scripts/web_login.py              # asks which user if several are allowed
+uv run python scripts/web_login.py --user 1234  # a given allowed Telegram user id
+```
+
+It logs in a user from `ALLOWED_TELEGRAM_USER_IDS`: the only one, or the one
+you pick when there are several.
+
 The bot and the web app must use the same `DB_PATH`, and the bot must be
 restarted once after pulling this change so it knows `/report`.
 
