@@ -15,14 +15,17 @@ import sys
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.config import Config
+
+from alembic import command
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "web_login.py"
 
 
-def _run(db_file: Path, allowed: str, *args: str, stdin: str = "") -> subprocess.CompletedProcess:
+def _run(
+    db_file: Path, allowed: str, *args: str, stdin: str = ""
+) -> subprocess.CompletedProcess:
     env = {
         **os.environ,
         "DB_PATH": str(db_file),
@@ -32,7 +35,13 @@ def _run(db_file: Path, allowed: str, *args: str, stdin: str = "") -> subprocess
     env.pop("ALLOW_ALL_USERS", None)
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
-        input=stdin, capture_output=True, text=True, env=env, cwd=ROOT, timeout=60,
+        input=stdin,
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=ROOT,
+        timeout=60,
+        check=False,
     )
 
 
