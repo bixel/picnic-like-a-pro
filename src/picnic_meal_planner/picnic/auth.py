@@ -136,11 +136,12 @@ def token_of(api) -> str | None:
 # Token store
 # ---------------------------------------------------------------------------
 
+
 async def load_token() -> str | None:
     try:
         async with db.get_db() as session:
             return await db.get_picnic_token(session)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.warning("Could not read the stored Picnic token", exc_info=True)
         return None
 
@@ -150,7 +151,7 @@ async def save_token(token: str) -> None:
         async with db.get_db() as session:
             await db.set_picnic_token(session, token)
             await session.commit()
-    except Exception:  # noqa: BLE001
+    except Exception:
         # The session still works in this process; it just will not survive
         # a restart, which then means a fresh login.
         logger.warning("Could not store the Picnic token", exc_info=True)
@@ -166,6 +167,7 @@ async def clear_token(*, only_if: str | None = None) -> int:
 # ---------------------------------------------------------------------------
 # Login flow
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class _Pending:

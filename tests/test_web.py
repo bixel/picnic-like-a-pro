@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -32,6 +32,7 @@ def _config(monkeypatch):
 # ---------------------------------------------------------------------------
 # Login links and session cookies
 # ---------------------------------------------------------------------------
+
 
 def _token(link: str) -> str:
     return link.split("#token=")[1]
@@ -62,7 +63,7 @@ class TestLoginLinks:
         assert token not in (row.token_hash, row.expires_at)
 
     async def test_expired_token_is_refused_and_pruned(self, db_session):
-        past = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+        past = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
         await db.create_login_token(db_session, "old", USER, past)
         await db_session.commit()
         assert await db.consume_login_token(db_session, "old") is None
@@ -87,7 +88,9 @@ class TestSessions:
         assert login.verify_session(cookie, now=1000 + ttl - 1) == USER
         assert login.verify_session(cookie, now=1000 + ttl) is None
 
-    @pytest.mark.parametrize("value", [None, "", "garbage", "1.2.3", "a.b.c.d", "1.2.é"])
+    @pytest.mark.parametrize(
+        "value", [None, "", "garbage", "1.2.3", "a.b.c.d", "1.2.é"]
+    )
     def test_malformed_values(self, value):
         assert login.verify_session(value) is None
 
@@ -116,6 +119,7 @@ class TestSessions:
 # /report
 # ---------------------------------------------------------------------------
 
+
 def _update(user_id=USER, chat_type="private"):
     update = MagicMock()
     update.effective_user.id = user_id
@@ -129,7 +133,9 @@ class TestReportCommand:
         update = _update()
         await bot.cmd_report(update, MagicMock())
         text = update.message.reply_text.call_args.args[0]
-        assert update.message.reply_text.call_args.kwargs == {"disable_web_page_preview": True}
+        assert update.message.reply_text.call_args.kwargs == {
+            "disable_web_page_preview": True
+        }
         token = _token(text.split("\n")[1])
         assert await login.redeem_login_token(token) == USER
 
@@ -145,7 +151,9 @@ class TestReportCommand:
         assert "private chat" in text and "token=" not in text
 
     async def test_reports_a_failure(self, monkeypatch):
-        monkeypatch.setattr(login, "create_login_link", AsyncMock(side_effect=RuntimeError))
+        monkeypatch.setattr(
+            login, "create_login_link", AsyncMock(side_effect=RuntimeError)
+        )
         update = _update()
         await bot.cmd_report(update, MagicMock())
         assert "couldn't create" in update.message.reply_text.call_args.args[0]
@@ -154,6 +162,7 @@ class TestReportCommand:
 # ---------------------------------------------------------------------------
 # HTTP API
 # ---------------------------------------------------------------------------
+
 
 @pytest_asyncio.fixture
 async def client(seeded_db_path):
@@ -166,7 +175,9 @@ async def client(seeded_db_path):
 async def user(client):
     """The client, logged in."""
     token = _token(await login.create_login_link(USER))
-    assert (await client.post("/api/auth/login", json={"token": token})).status_code == 200
+    assert (
+        await client.post("/api/auth/login", json={"token": token})
+    ).status_code == 200
     return client
 
 
@@ -180,7 +191,9 @@ class TestAuthApi:
         response = await client.post("/api/auth/login", json={"token": token})
         assert response.json() == {"user_id": USER}
         cookie = response.headers["set-cookie"].lower()
-        assert "httponly" in cookie and "samesite=lax" in cookie and "secure" not in cookie
+        assert (
+            "httponly" in cookie and "samesite=lax" in cookie and "secure" not in cookie
+        )
         assert (await client.get("/api/me")).json() == {"user_id": USER}
 
     async def test_cookie_is_secure_behind_https(self, client, monkeypatch):
@@ -199,7 +212,9 @@ class TestAuthApi:
     async def test_a_link_of_a_removed_user_is_refused(self, client, monkeypatch):
         token = _token(await login.create_login_link(USER))
         monkeypatch.setenv("ALLOWED_TELEGRAM_USER_IDS", "")
-        assert (await client.post("/api/auth/login", json={"token": token})).status_code == 401
+        assert (
+            await client.post("/api/auth/login", json={"token": token})
+        ).status_code == 401
 
     async def test_removing_a_user_ends_their_session(self, user, monkeypatch):
         monkeypatch.setenv("ALLOWED_TELEGRAM_USER_IDS", "")
@@ -244,18 +259,23 @@ class TestReportApi:
     async def test_category_series_matches_the_tree(self, user):
         tree = (await user.get("/api/hierarchy")).json()
         node = tree["children"][0]
-        data = (await user.get(
-            "/api/timeseries", params={"level": "l1", "id": node["id"], "bucket": "week"}
-        )).json()
+        data = (
+            await user.get(
+                "/api/timeseries",
+                params={"level": "l1", "id": node["id"], "bucket": "week"},
+            )
+        ).json()
         assert data["summary"]["spend"] == node["spend"]
         assert data["summary"]["order_total"] is None
         assert [c["level"] for c in data["path"]] == ["l1"]
         assert date.fromisoformat(data["buckets"][0]["start"]).weekday() == 0
 
     async def test_product_series_has_the_full_path(self, user):
-        data = (await user.get(
-            "/api/timeseries", params={"level": "product", "id": "p_milk_whole"}
-        )).json()
+        data = (
+            await user.get(
+                "/api/timeseries", params={"level": "product", "id": "p_milk_whole"}
+            )
+        ).json()
         assert [c["level"] for c in data["path"]] == ["l1", "l2", "l3", "product"]
         assert data["summary"]["orders"] == 25
 
@@ -264,16 +284,24 @@ class TestReportApi:
         assert response.status_code == 404
 
     async def test_invalid_parameters_are_rejected(self, user):
-        assert (await user.get("/api/timeseries", params={"bucket": "day"})).status_code == 422
-        assert (await user.get("/api/hierarchy", params={"from": "soon"})).status_code == 422
+        assert (
+            await user.get("/api/timeseries", params={"bucket": "day"})
+        ).status_code == 422
+        assert (
+            await user.get("/api/hierarchy", params={"from": "soon"})
+        ).status_code == 422
 
 
 class TestFrontend:
-    async def test_without_a_build_there_is_no_page(self, client, monkeypatch, tmp_path):
+    async def test_without_a_build_there_is_no_page(
+        self, client, monkeypatch, tmp_path
+    ):
         monkeypatch.setenv("WEB_STATIC_DIR", str(tmp_path / "missing"))
         assert (await client.get("/")).status_code == 404
 
-    async def test_serves_files_and_falls_back_to_the_index(self, client, monkeypatch, tmp_path):
+    async def test_serves_files_and_falls_back_to_the_index(
+        self, client, monkeypatch, tmp_path
+    ):
         (tmp_path / "assets").mkdir()
         (tmp_path / "index.html").write_text("<html>app</html>")
         (tmp_path / "assets" / "app.js").write_text("js")
@@ -301,13 +329,19 @@ class TestStartup:
             pass
 
     async def test_pending_migration_stops_the_app(self, monkeypatch):
-        monkeypatch.setattr(engine_mod, "pending_migration", AsyncMock(return_value="0010"))
-        with pytest.raises(engine_mod.SchemaOutOfDateError, match="starting the web app"):
+        monkeypatch.setattr(
+            engine_mod, "pending_migration", AsyncMock(return_value="0010")
+        )
+        with pytest.raises(
+            engine_mod.SchemaOutOfDateError, match="starting the web app"
+        ):
             async with web_app._lifespan(None):
                 pass
 
     async def test_missing_columns_stop_the_app(self, monkeypatch):
-        monkeypatch.setattr(engine_mod, "missing_columns", AsyncMock(return_value=["orders.x"]))
+        monkeypatch.setattr(
+            engine_mod, "missing_columns", AsyncMock(return_value=["orders.x"])
+        )
         with pytest.raises(engine_mod.SchemaOutOfDateError, match="orders.x"):
             async with web_app._lifespan(None):
                 pass

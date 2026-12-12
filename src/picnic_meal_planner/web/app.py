@@ -39,6 +39,7 @@ Bucket = Literal["week", "month"]
 # Response models
 # ---------------------------------------------------------------------------
 
+
 class Totals(BaseModel):
     spend: int  # cents, quantity × unit price of the order lines
     units: int
@@ -88,6 +89,7 @@ class LoginRequest(BaseModel):
 # Auth
 # ---------------------------------------------------------------------------
 
+
 def current_user(request: Request) -> int:
     """The logged-in, still-allowed Telegram user id, else 401."""
     user_id = login.verify_session(request.cookies.get(login.SESSION_COOKIE))
@@ -104,6 +106,7 @@ DateTo = Annotated[date | None, Query(alias="to")]
 # ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------
+
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
@@ -154,7 +157,9 @@ def create_app() -> FastAPI:
         return Me(user_id=user_id)
 
     @app.get("/api/hierarchy", response_model=HierarchyNode)
-    async def hierarchy(_user: User, date_from: DateFrom = None, date_to: DateTo = None) -> dict:
+    async def hierarchy(
+        _user: User, date_from: DateFrom = None, date_to: DateTo = None
+    ) -> dict:
         async with db.get_db() as session:
             orders = await db.report_orders(session)
             order_lines = await db.report_order_lines(session)

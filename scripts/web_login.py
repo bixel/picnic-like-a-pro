@@ -103,7 +103,9 @@ async def _main(requested: int | None) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--user", type=int, help="Telegram user id to log in (must be allowed)")
+    parser.add_argument(
+        "--user", type=int, help="Telegram user id to log in (must be allowed)"
+    )
     args = parser.parse_args()
     sys.exit(asyncio.run(_main(args.user)))
 

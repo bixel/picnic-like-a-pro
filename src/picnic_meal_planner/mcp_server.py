@@ -8,22 +8,24 @@ Transport is selected via MCP_TRANSPORT env var:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
-from datetime import date, datetime, timezone
-
-logger = logging.getLogger(__name__)
+from datetime import UTC, date, datetime
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
 load_dotenv()
 
-from . import reporting
-from .db import queries as db
-from .db.engine import SchemaOutOfDateError, ensure_schema
-from .picnic import client as picnic
-from .forecasting import engine as forecasting
+# Imported after load_dotenv(): these modules read configuration at import time.
+from . import reporting  # noqa: E402
+from .db import queries as db  # noqa: E402
+from .db.engine import SchemaOutOfDateError, ensure_schema  # noqa: E402
+from .forecasting import engine as forecasting  # noqa: E402
+from .picnic import client as picnic  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 mcp = FastMCP(
     "picnic-meal-planner",
@@ -38,6 +40,7 @@ mcp = FastMCP(
 # ---------------------------------------------------------------------------
 # Picnic API tools
 # ---------------------------------------------------------------------------
+
 
 @mcp.tool()
 async def search_products(query: str, limit: int = 10) -> list[dict]:
@@ -136,8 +139,11 @@ async def get_delivery_slots() -> list[dict]:
 # Order history & DB tools
 # ---------------------------------------------------------------------------
 
+
 @mcp.tool()
-async def get_order_history(limit: int = 10, days_back: int | None = None) -> list[dict]:
+async def get_order_history(
+    limit: int = 10, days_back: int | None = None
+) -> list[dict]:
     """Return recent orders with their line items from the local database.
 
     Args:
@@ -186,10 +192,9 @@ async def record_order(
         picnic_order_id: Optional Picnic delivery ID to link to the live order.
         notes: Optional free text, e.g. "birthday party week".
     """
-    ordered_at = datetime.now(timezone.utc).isoformat()
+    ordered_at = datetime.now(UTC).isoformat()
     total_price = sum(
-        (item.get("unit_price") or 0) * item.get("quantity", 1)
-        for item in items
+        (item.get("unit_price") or 0) * item.get("quantity", 1) for item in items
     )
     async with db.get_db() as conn:
         order_id = await db.insert_order(
@@ -214,6 +219,7 @@ async def record_order(
 # ---------------------------------------------------------------------------
 # Forecasting tools
 # ---------------------------------------------------------------------------
+
 
 @mcp.tool()
 async def forecast_order(horizon_days: int = 7) -> list[dict]:
@@ -244,6 +250,7 @@ async def get_reorder_due() -> list[dict]:
 # ---------------------------------------------------------------------------
 # Reporting tools (shared aggregation with the reporting web app)
 # ---------------------------------------------------------------------------
+
 
 def _parse_report_date(value: str | None, name: str) -> date | None:
     """Parse a strict optional MCP date bound, unlike lenient stored timestamps."""
@@ -336,6 +343,7 @@ async def get_report_timeseries(
 # In-process helpers for bot.py
 # ---------------------------------------------------------------------------
 
+
 def get_tool_schemas() -> list[dict]:
     """Return Anthropic-compatible tool schemas for all registered MCP tools.
 
@@ -373,7 +381,7 @@ async def call_tool(name: str, input_data: dict):
         return {"error": f"Unknown tool: {name}"}
     try:
         return await tool_fn.fn(**input_data)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("MCP tool %s raised an error", name)
         return {"error": str(exc)}
 
@@ -382,8 +390,8 @@ async def call_tool(name: str, input_data: dict):
 # Entry point
 # ---------------------------------------------------------------------------
 
+
 def main() -> None:
-    import asyncio
     try:
         asyncio.run(ensure_schema("the MCP server"))
     except SchemaOutOfDateError as exc:
@@ -398,7 +406,9 @@ def main() -> None:
         port = int(os.getenv("MCP_PORT", "8000"))
         mcp.run(transport=transport, host=host, port=port)
     else:
-        raise ValueError(f"Unknown MCP_TRANSPORT: {transport!r}. Use stdio, sse, or http.")
+        raise ValueError(
+            f"Unknown MCP_TRANSPORT: {transport!r}. Use stdio, sse, or http."
+        )
 
 
 if __name__ == "__main__":

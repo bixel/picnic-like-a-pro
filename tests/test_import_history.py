@@ -48,8 +48,15 @@ def fake_picnic(monkeypatch):
     # name}) or an exception.  *_requests record what was asked, sleeps every
     # backoff wait.
     state = {
-        "summaries": [], "details": {}, "categories": {}, "pages": {}, "l2_requests": [],
-        "l1_pages": {}, "l1_requests": [], "category_requests": [], "sleeps": [],
+        "summaries": [],
+        "details": {},
+        "categories": {},
+        "pages": {},
+        "l2_requests": [],
+        "l1_pages": {},
+        "l1_requests": [],
+        "category_requests": [],
+        "sleeps": [],
     }
 
     async def sleep(seconds):
@@ -143,7 +150,7 @@ async def test_current_delivery_is_imported_by_a_later_run(fake_picnic):
     fake_picnic["summaries"][0]["status"] = "COMPLETED"
     await import_history.main()
 
-    assert await _orders() == {"d2": 1, "d3": 1}    # d2 not doubled
+    assert await _orders() == {"d2": 1, "d3": 1}  # d2 not doubled
     assert (await _checkpoint())["finished"]
 
 
@@ -176,7 +183,7 @@ async def test_nothing_new_is_reported_without_fetching_details(fake_picnic, cap
     fake_picnic["details"] = {"d1": _detail("d1")}
     await import_history.main()
 
-    fake_picnic["details"] = {}   # a second fetch of d1 would raise KeyError
+    fake_picnic["details"] = {}  # a second fetch of d1 would raise KeyError
     await import_history.main()
 
     assert "Nothing new to import." in capsys.readouterr().out
@@ -191,7 +198,7 @@ async def test_cancelled_delivery_does_not_count_as_new(fake_picnic, capsys):
     fake_picnic["details"] = {"d2": _detail("d2")}
     await import_history.main()
 
-    fake_picnic["details"] = {}   # any fetch would raise KeyError
+    fake_picnic["details"] = {}  # any fetch would raise KeyError
     capsys.readouterr()
     await import_history.main()
 
@@ -212,7 +219,7 @@ async def test_idle_run_writes_no_checkpoint(fake_picnic):
     async with db.get_db() as conn:
         rows = await conn.scalar(select(func.count(ImportCheckpoint.id)))
     assert (await _checkpoint())["id"] == first["id"]
-    assert rows == 2   # one batch checkpoint + the finished one, both from run 1
+    assert rows == 2  # one batch checkpoint + the finished one, both from run 1
 
 
 async def test_only_in_progress_left_is_nothing_new(fake_picnic, capsys):
@@ -230,7 +237,7 @@ async def test_only_in_progress_left_is_nothing_new(fake_picnic, capsys):
     out = capsys.readouterr().out
     assert "Nothing new to import." in out
     assert "1 delivery(ies) still in progress" in out
-    assert not (await _checkpoint())["finished"]   # never claimed finished
+    assert not (await _checkpoint())["finished"]  # never claimed finished
 
 
 async def test_error_detail_is_not_stored_and_is_retried(fake_picnic):
@@ -239,7 +246,7 @@ async def test_error_detail_is_not_stored_and_is_retried(fake_picnic):
     await import_history.main()
 
     assert await _orders() == {}
-    assert await _checkpoint() is None   # nothing imported, nothing logged
+    assert await _checkpoint() is None  # nothing imported, nothing logged
 
     fake_picnic["details"]["d1"] = _detail("d1")
     await import_history.main()
@@ -307,7 +314,11 @@ def _limited(retry_after=None) -> picnic.PicnicRateLimited:
 
 async def test_a_page_that_is_not_json_skips_only_that_product(fake_picnic, capsys):
     await _seed_products("p_a", "p_b", "p_c")
-    fake_picnic["categories"] = {"p_a": (1, 20, 30), "p_b": _not_json(), "p_c": (1, 20, 30)}
+    fake_picnic["categories"] = {
+        "p_a": (1, 20, 30),
+        "p_b": _not_json(),
+        "p_c": (1, 20, 30),
+    }
     fake_picnic["pages"] = {(20, 30): {30: "Pils"}}
     assert await import_history.backfill_categories()
 
@@ -327,7 +338,9 @@ async def test_a_rate_limit_waits_and_retries(fake_picnic):
     assert await _category("p_a") == "Pils"
 
 
-async def test_a_lasting_rate_limit_stops_every_category_lookup(fake_picnic, monkeypatch, capsys):
+async def test_a_lasting_rate_limit_stops_every_category_lookup(
+    fake_picnic, monkeypatch, capsys
+):
     monkeypatch.setenv("IMPORT_BACKOFF_RETRIES", "2")
     monkeypatch.setenv("IMPORT_BACKOFF_SECONDS", "10")
     fake_picnic["summaries"] = [{"id": "d1", "status": "COMPLETED"}]
@@ -339,7 +352,7 @@ async def test_a_lasting_rate_limit_stops_every_category_lookup(fake_picnic, mon
 
     assert fake_picnic["sleeps"] == [10, 20]
     assert fake_picnic["category_requests"] == ["p_a", "p_b", "p_b", "p_b"]
-    assert await _category("p_a") == "Pils"     # what came before the block is kept
+    assert await _category("p_a") == "Pils"  # what came before the block is kept
     assert "Stopped: Picnic rate limited" in capsys.readouterr().err
     # Neither the parent names nor the refresh ask a blocking server.
     assert fake_picnic["l1_requests"] == []
@@ -384,7 +397,9 @@ async def _l1_ids_due() -> list[int]:
         return list(await db.l1_ids_due(conn, retry_before=import_history._now()))
 
 
-async def test_a_parent_lookup_failure_is_retried_and_a_block_stops(fake_picnic, capsys):
+async def test_a_parent_lookup_failure_is_retried_and_a_block_stops(
+    fake_picnic, capsys
+):
     await _seed_products("p_a", "p_b")
     fake_picnic["categories"] = {"p_a": (1, 20, 30), "p_b": (2, 21, 31)}
     fake_picnic["pages"] = {(20, 30): {30: "Pils"}, (21, 31): {31: "Rot"}}
@@ -424,7 +439,7 @@ async def test_a_page_without_names_is_retried_only_after_a_while(fake_picnic):
     await import_history.backfill_parent_names()
     assert fake_picnic["l1_requests"] == [1]
 
-    await _age_checks(8)   # past CATEGORY_RETRY_DAYS (7)
+    await _age_checks(8)  # past CATEGORY_RETRY_DAYS (7)
     fake_picnic["l1_pages"] = {1: ("Getraenke", {20: "Bier"})}
     await import_history.backfill_parent_names()
     assert fake_picnic["l1_requests"] == [1, 1]
@@ -439,7 +454,7 @@ async def test_stale_names_are_refreshed(fake_picnic, monkeypatch):
     fake_picnic["pages"] = {(20, 30): {30: "Pils", 31: "Alkoholfrei"}}
     fake_picnic["l1_pages"] = {1: ("Getraenke", {20: "Bier"})}
     await import_history.main()
-    assert fake_picnic["l2_requests"] == [(20, 30)]   # fresh: no refresh yet
+    assert fake_picnic["l2_requests"] == [(20, 30)]  # fresh: no refresh yet
 
     await _age_checks(31)  # past CATEGORY_REFRESH_DAYS (30)
     fake_picnic["pages"] = {(20, 30): {30: "Pilsener", 32: "Radler"}}
@@ -450,7 +465,11 @@ async def test_stale_names_are_refreshed(fake_picnic, monkeypatch):
         [listed] = await db.get_categories(conn)
         names = await db.get_category_names(conn)
         radler = await conn.get(Category, 32)
-    assert (listed["l1_name"], listed["l2_name"], listed["name"]) == ("Getränke", "Biere", "Pilsener")
+    assert (listed["l1_name"], listed["l2_name"], listed["name"]) == (
+        "Getränke",
+        "Biere",
+        "Pilsener",
+    )
     # A name the page no longer lists is kept; a new sibling gets the L1.
     assert names == {30: "Pilsener", 31: "Alkoholfrei", 32: "Radler"}
     assert radler.l1_id == 1
@@ -547,7 +566,9 @@ async def _seed_products(*product_ids: str) -> None:
 async def test_one_l2_page_names_its_siblings_across_runs(fake_picnic):
     await _seed_products("p_beer", "p_beer2", "p_pils")
     fake_picnic["categories"] = {
-        "p_beer": (1, 20, 30), "p_beer2": (1, 20, 30), "p_pils": (1, 20, 31),
+        "p_beer": (1, 20, 30),
+        "p_beer2": (1, 20, 30),
+        "p_pils": (1, 20, 31),
     }
     fake_picnic["pages"] = {(20, 30): {30: "Alkoholfrei", 31: "Pils"}}
     await import_history.backfill_categories()

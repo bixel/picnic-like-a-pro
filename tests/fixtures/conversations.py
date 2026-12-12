@@ -10,8 +10,8 @@ directly (no Telegram, no Anthropic API) against the seeded 6-month history.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 
 @dataclass
@@ -231,9 +231,9 @@ SCENARIO_RECORD_AND_VERIFY = Scenario(
             tool="record_order",
             kwargs={
                 "items": [
-                    {"product_id": "p_milk_whole",  "quantity": 2, "unit_price": 119},
+                    {"product_id": "p_milk_whole", "quantity": 2, "unit_price": 119},
                     {"product_id": "p_bread_whole", "quantity": 1, "unit_price": 199},
-                    {"product_id": "p_eggs",        "quantity": 1, "unit_price": 349},
+                    {"product_id": "p_eggs", "quantity": 1, "unit_price": 349},
                 ],
                 "picnic_order_id": "manual_test_order_001",
                 "notes": "Test order – automated scenario",
@@ -249,7 +249,9 @@ SCENARIO_RECORD_AND_VERIFY = Scenario(
             kwargs={"limit": 5},
             assertions=[
                 lambda r: len(r) >= 1,
-                lambda r: any(o.get("picnic_order_id") == "manual_test_order_001" for o in r),
+                lambda r: any(
+                    o.get("picnic_order_id") == "manual_test_order_001" for o in r
+                ),
             ],
         ),
         Step(

@@ -8,9 +8,10 @@ view.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from picnic_meal_planner import api_log, history
 from picnic_meal_planner.db import queries as db
@@ -25,6 +26,12 @@ def reset_history_caches():
 
 CHAT = 4242
 
+
+def _utc_today():
+    """The day delete_day() means: turns are stamped in UTC, not local time."""
+    return datetime.now(UTC).date()
+
+
 # A tool-using turn — the shape that must never be split by a delete or a trim.
 TOOL_TURN = [
     {"role": "user", "content": "what are we low on?"},
@@ -32,13 +39,20 @@ TOOL_TURN = [
         "role": "assistant",
         "content": [
             {"type": "text", "text": "Checking."},
-            {"type": "tool_use", "id": "tu_1", "name": "forecast_order",
-             "input": {"horizon_days": 7}},
+            {
+                "type": "tool_use",
+                "id": "tu_1",
+                "name": "forecast_order",
+                "input": {"horizon_days": 7},
+            },
         ],
     },
-    {"role": "user", "content": [
-        {"type": "tool_result", "tool_use_id": "tu_1", "content": "milk, eggs"},
-    ]},
+    {
+        "role": "user",
+        "content": [
+            {"type": "tool_result", "tool_use_id": "tu_1", "content": "milk, eggs"},
+        ],
+    },
     {"role": "assistant", "content": [{"type": "text", "text": "Milk and eggs."}]},
 ]
 
@@ -61,6 +75,7 @@ async def _commit(chat_id: int, turn: list[dict]) -> None:
 # Truncation
 # ---------------------------------------------------------------------------
 
+
 class TestIsTurnStart:
     def test_plain_user_text_is_a_turn_start(self):
         assert history.is_turn_start({"role": "user", "content": "hi"})
@@ -70,8 +85,12 @@ class TestIsTurnStart:
 
     def test_tool_result_is_not_a_turn_start(self):
         assert not history.is_turn_start(
-            {"role": "user", "content": [
-                {"type": "tool_result", "tool_use_id": "t", "content": "x"}]}
+            {
+                "role": "user",
+                "content": [
+                    {"type": "tool_result", "tool_use_id": "t", "content": "x"}
+                ],
+            }
         )
 
     def test_user_with_other_blocks_is_a_turn_start(self):
@@ -129,16 +148,17 @@ class TestTrimHistory:
     def test_validates_the_head_even_when_input_already_fits(self):
         """Regression: the length fast-path made this a no-op for a short list
         that began mid-turn — exactly the case the function exists for."""
-        ragged = TOOL_TURN[2:]          # starts on the tool_result
+        ragged = TOOL_TURN[2:]  # starts on the tool_result
         assert not history.is_turn_start(ragged[0])
 
-        trimmed = history.trim_history(ragged, 99)   # comfortably under the limit
+        trimmed = history.trim_history(ragged, 99)  # comfortably under the limit
         assert trimmed == [] or history.is_turn_start(trimmed[0])
 
 
 # ---------------------------------------------------------------------------
 # Storage
 # ---------------------------------------------------------------------------
+
 
 class TestPersistence:
     async def test_a_fresh_chat_is_empty(self, db_path):
@@ -173,8 +193,8 @@ class TestPersistence:
         monkeypatch.setattr(history, "MAX_HISTORY_MESSAGES", 2)
         history._reset_caches()
 
-        assert len(await history.get_context(CHAT)) == 2      # window
-        assert len(await history.list_turns(CHAT)) == 3       # archive
+        assert len(await history.get_context(CHAT)) == 2  # window
+        assert len(await history.list_turns(CHAT)) == 3  # archive
 
     async def test_window_never_opens_mid_turn(self, db_path, monkeypatch):
         """Regression (C1): loading by message count cut tool turns in half and
@@ -206,7 +226,7 @@ class TestPersistence:
     async def test_a_turn_larger_than_the_window_is_dropped_not_truncated(
         self, db_path, monkeypatch
     ):
-        await _commit(CHAT, TOOL_TURN)          # 4 messages
+        await _commit(CHAT, TOOL_TURN)  # 4 messages
         monkeypatch.setattr(history, "MAX_HISTORY_MESSAGES", 2)
         history._reset_caches()
         assert await history.get_context(CHAT) == []
@@ -242,6 +262,7 @@ class TestPersistence:
 # ---------------------------------------------------------------------------
 # Deletion
 # ---------------------------------------------------------------------------
+
 
 class TestDeletion:
     async def test_clear_history_removes_everything(self, db_path):
@@ -282,21 +303,21 @@ class TestDeletion:
         """Without invalidation a deleted turn is re-sent to the API until restart."""
         await _commit(CHAT, TOOL_TURN)
         await _commit(CHAT, PLAIN_TURN)
-        await history.get_context(CHAT)                 # warm the cache
+        await history.get_context(CHAT)  # warm the cache
         turns = await history.list_turns(CHAT)
 
         await history.delete_turns(CHAT, [turns[0]["turn_id"]])
 
-        assert len(await history.get_context(CHAT)) == 2   # no restart in between
+        assert len(await history.get_context(CHAT)) == 2  # no restart in between
 
     async def test_delete_day_removes_todays_turns(self, db_path):
         await _commit(CHAT, TOOL_TURN)
-        assert await history.delete_day(CHAT, date.today()) == 4
+        assert await history.delete_day(CHAT, _utc_today()) == 4
         assert await history.get_context(CHAT) == []
 
     async def test_delete_day_ignores_other_days(self, db_path):
         await _commit(CHAT, TOOL_TURN)
-        assert await history.delete_day(CHAT, date.today() - timedelta(days=1)) == 0
+        assert await history.delete_day(CHAT, _utc_today() - timedelta(days=1)) == 0
         assert len(await history.get_context(CHAT)) == 4
 
     async def test_delete_turns_with_no_ids_is_a_noop(self, db_path):
@@ -361,7 +382,7 @@ class TestDeletionReachesTheRequestLog:
         await _log_request(CHAT, "today")
         await _commit(CHAT, TOOL_TURN)
 
-        await history.delete_day(CHAT, date.today())
+        await history.delete_day(CHAT, _utc_today())
 
         assert await _logged_operations(CHAT) == []
 
@@ -377,6 +398,7 @@ class TestDeletionReachesTheRequestLog:
 # ---------------------------------------------------------------------------
 # Opt-out
 # ---------------------------------------------------------------------------
+
 
 class TestOptOut:
     async def test_enabled_by_default(self, db_path):
@@ -437,6 +459,7 @@ class TestOptOut:
 # Failure behaviour
 # ---------------------------------------------------------------------------
 
+
 class TestFailureBehaviour:
     """Reads and writes degrade to memory-only; deletions must not fail silently."""
 
@@ -453,19 +476,19 @@ class TestFailureBehaviour:
         assert await history.get_context(CHAT) == []
 
     async def test_commit_turn_degrades_instead_of_raising(self, broken_db):
-        await history.commit_turn(CHAT, list(PLAIN_TURN), 0)   # must not raise
-        assert len(await history.get_context(CHAT)) == 2       # memory still works
+        await history.commit_turn(CHAT, list(PLAIN_TURN), 0)  # must not raise
+        assert len(await history.get_context(CHAT)) == 2  # memory still works
 
     async def test_persistence_check_fails_closed(self, broken_db):
         """Never store when consent cannot be confirmed."""
         assert not await history.is_persistence_enabled(CHAT)
 
     async def test_clear_history_propagates(self, broken_db):
-        with pytest.raises(Exception):
+        with pytest.raises(OperationalError):
             await history.clear_history(CHAT)
 
     async def test_delete_turns_propagates(self, broken_db):
-        with pytest.raises(Exception):
+        with pytest.raises(OperationalError):
             await history.delete_turns(CHAT, [1])
 
 
@@ -488,19 +511,19 @@ class TestWriteFailuresDoNotLeakContent:
 
         async with engine_mod.get_engine().begin() as conn:
             await conn.execute(text("DROP TABLE conversation_messages"))
-            await conn.execute(text(
-                "CREATE TABLE conversation_messages ("
-                " id INTEGER PRIMARY KEY, chat_id INTEGER, turn_id INTEGER,"
-                " role TEXT, content TEXT, created_at TEXT,"
-                " CHECK (role = 'this-never-matches'))"
-            ))
+            await conn.execute(
+                text(
+                    "CREATE TABLE conversation_messages ("
+                    " id INTEGER PRIMARY KEY, chat_id INTEGER, turn_id INTEGER,"
+                    " role TEXT, content TEXT, created_at TEXT,"
+                    " CHECK (role = 'this-never-matches'))"
+                )
+            )
 
     async def test_content_is_absent_from_logs(self, poisoned_table, caplog):
-        caplog.set_level(0)          # capture everything, not just WARNING+
+        caplog.set_level(0)  # capture everything, not just WARNING+
 
-        await history.commit_turn(
-            CHAT, [{"role": "user", "content": self.SECRET}], 0
-        )
+        await history.commit_turn(CHAT, [{"role": "user", "content": self.SECRET}], 0)
 
         assert self.SECRET not in caplog.text
         assert "parameters" not in caplog.text.lower()
@@ -508,7 +531,5 @@ class TestWriteFailuresDoNotLeakContent:
     async def test_the_failure_is_still_reported(self, poisoned_table, caplog):
         """Suppressing content must not suppress the fact that a write failed."""
         caplog.set_level(0)
-        await history.commit_turn(
-            CHAT, [{"role": "user", "content": self.SECRET}], 0
-        )
+        await history.commit_turn(CHAT, [{"role": "user", "content": self.SECRET}], 0)
         assert "Could not persist turn" in caplog.text

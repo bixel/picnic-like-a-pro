@@ -131,7 +131,7 @@ pulls each first message's entire `content` before truncating in Python.
 | 4.1 | `trim_history` returning `[]` is silent total context loss — add a `logger.warning` | XS |
 | 4.2 | `chat_id` is `Integer`; Telegram supergroup ids exceed int32. `BigInteger` documents intent and survives a Postgres move | XS |
 | 4.3 | `get_db` is defined identically in both `queries.py` and `engine.py`; the comment claims a re-export. Make `queries.py` do `from .engine import get_db` | XS |
-| 4.4 | `bot.py` calls `history._persistence_enabled_globally()` — private across a module boundary. Expose `history.persistence_status()` | XS |
+| 4.4 | ~~`bot.py` calls `history._persistence_enabled_globally()` — private across a module boundary~~ — done: renamed to `history.persistence_enabled_globally()` | — |
 | 4.5 | `role` is an unconstrained `String`; `CHECK (role IN ('user','assistant'))` catches corruption at write time | XS |
 | 4.6 | Migration `0002` drops indexes before the table; `DROP TABLE` already removes them | XS |
 | 4.7 | ~~The model is hardcoded in `bot.py`~~ — done: `LLM_MODEL` default plus a per-chat `chat_settings.model` (via OpenRouter) | — |

@@ -33,14 +33,24 @@ def _detail(
     return {
         "id": did,
         "creation_time": "2026-07-14T10:00:00",
-        "orders": [{"items": [{
-            "price": line_price,
-            "items": [{
-                "id": product_id,
-                "price": 432199,   # the historical placeholder
-                "decorators": [{"type": "QUANTITY", "quantity": quantity}],
-            }],
-        }]}],
+        "orders": [
+            {
+                "items": [
+                    {
+                        "price": line_price,
+                        "items": [
+                            {
+                                "id": product_id,
+                                "price": 432199,  # the historical placeholder
+                                "decorators": [
+                                    {"type": "QUANTITY", "quantity": quantity}
+                                ],
+                            }
+                        ],
+                    }
+                ]
+            }
+        ],
     }
 
 
@@ -49,8 +59,11 @@ def fake_picnic(monkeypatch):
     """Delivery details and article prices the test can change between calls."""
     monkeypatch.setenv("IMPORT_DELAY_SECONDS", "0")
     state = {
-        "details": {}, "prices": {},
-        "delivery_requests": [], "price_requests": [], "sleeps": [],
+        "details": {},
+        "prices": {},
+        "delivery_requests": [],
+        "price_requests": [],
+        "sleeps": [],
     }
 
     async def sleep(seconds):
@@ -121,6 +134,7 @@ async def _line_items(picnic_id: str) -> list[tuple]:
 # _with_backoff
 # ---------------------------------------------------------------------------
 
+
 async def test_backoff_waits_and_retries(fake_picnic, monkeypatch):
     monkeypatch.setenv("IMPORT_BACKOFF_SECONDS", "10")
     monkeypatch.setenv("IMPORT_BACKOFF_RETRIES", "3")
@@ -160,6 +174,7 @@ async def test_backoff_honours_a_long_retry_after_without_waiting(fake_picnic):
 # ---------------------------------------------------------------------------
 # repair_orders
 # ---------------------------------------------------------------------------
+
 
 async def test_rewrites_stored_line_prices(fake_picnic):
     await _seed_order("d1", "p_milk", unit_price=999)
@@ -217,6 +232,7 @@ async def test_missing_product_row_is_created_before_reinsert(fake_picnic):
 # backfill_product_prices
 # ---------------------------------------------------------------------------
 
+
 async def test_backfill_writes_the_found_price(fake_picnic):
     await _seed_order("d1", "p_a", unit_price=999, catalogue_price=777)
     fake_picnic["prices"] = {"p_a": 250}
@@ -235,7 +251,7 @@ async def test_backfill_stops_on_a_rate_limit(fake_picnic, monkeypatch, capsys):
 
     await repair.backfill_product_prices()
 
-    assert fake_picnic["price_requests"] == ["p_a"]    # stopped before p_b
+    assert fake_picnic["price_requests"] == ["p_a"]  # stopped before p_b
     assert "Stopped:" in capsys.readouterr().err
 
 
@@ -264,6 +280,7 @@ async def test_backfill_clears_a_stored_placeholder_when_delisted(fake_picnic):
 # ---------------------------------------------------------------------------
 # main
 # ---------------------------------------------------------------------------
+
 
 async def test_main_repairs_orders_then_backfills_prices(fake_picnic):
     await _seed_order("d1", "p_milk", unit_price=999, catalogue_price=777)

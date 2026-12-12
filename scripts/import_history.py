@@ -80,10 +80,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from picnic_meal_planner import api_log
-from picnic_meal_planner.db import queries as db
-from picnic_meal_planner.db.engine import SchemaOutOfDateError, ensure_schema
-from picnic_meal_planner.picnic import client as picnic
+# Imported after load_dotenv(): these modules read configuration at import time.
+from picnic_meal_planner import api_log  # noqa: E402
+from picnic_meal_planner.db import queries as db  # noqa: E402
+from picnic_meal_planner.db.engine import (  # noqa: E402
+    SchemaOutOfDateError,
+    ensure_schema,
+)
+from picnic_meal_planner.picnic import client as picnic  # noqa: E402
 
 # A cancelled delivery never arrived, so it is skipped for good.  A current one
 # can still change: it is deferred, and imported by a later run once complete.
@@ -152,7 +156,9 @@ async def backfill_categories() -> bool:
     stop_error = None
     for i in range(0, len(product_ids), batch_size):
         categories: dict[str, dict] = {}
-        siblings: dict[int, tuple[int | None, int, str]] = {}  # l3_id -> (l1_id, l2_id, name)
+        siblings: dict[
+            int, tuple[int | None, int, str]
+        ] = {}  # l3_id -> (l1_id, l2_id, name)
         for product_id in product_ids[i : i + batch_size]:
             try:
                 ids = await _with_backoff(picnic.get_category_ids, product_id)
@@ -163,7 +169,9 @@ async def backfill_categories() -> bool:
                     fetched.add((l2_id, l3_id))
                     on_page = await _with_backoff(picnic.get_l3_names, l2_id, l3_id)
                     names.update(on_page)
-                    siblings.update({l3: (l1_id, l2_id, name) for l3, name in on_page.items()})
+                    siblings.update(
+                        {l3: (l1_id, l2_id, name) for l3, name in on_page.items()}
+                    )
             except _STOP_ERRORS as exc:
                 stop_error = exc
                 break
@@ -172,20 +180,28 @@ async def backfill_categories() -> bool:
                 continue
             if names.get(l3_id):
                 categories[product_id] = {
-                    "l1_id": l1_id, "l2_id": l2_id, "l3_id": l3_id, "name": names[l3_id],
+                    "l1_id": l1_id,
+                    "l2_id": l2_id,
+                    "l3_id": l3_id,
+                    "name": names[l3_id],
                 }
 
         checked = _now()
         async with db.get_db() as conn:
             for l3_id, (l1_id, l2_id, name) in siblings.items():
-                await db.upsert_category(conn, l3_id, l2_id, name, l1_id, checked_at=checked)
+                await db.upsert_category(
+                    conn, l3_id, l2_id, name, l1_id, checked_at=checked
+                )
             for product_id, category in categories.items():
                 found += await db.set_product_category(conn, product_id, category)
             await conn.commit()
         if stop_error:
             print(f"  Stopped: {stop_error}", file=sys.stderr)
             break
-        print(f"  {min(i + batch_size, len(product_ids))}/{len(product_ids)} checked", flush=True)
+        print(
+            f"  {min(i + batch_size, len(product_ids))}/{len(product_ids)} checked",
+            flush=True,
+        )
 
         if i + batch_size < len(product_ids):
             await asyncio.sleep(delay_seconds)
@@ -229,7 +245,9 @@ async def backfill_parent_names() -> bool:
         async with db.get_db() as conn:
             await db.upsert_category_parent(conn, 1, l1_id, l1_name, checked)
             for l2_id in set(l2_names) | set(stored_l2_ids):
-                await db.upsert_category_parent(conn, 2, l2_id, l2_names.get(l2_id), checked)
+                await db.upsert_category_parent(
+                    conn, 2, l2_id, l2_names.get(l2_id), checked
+                )
             await conn.commit()
         if done % batch_size == 0 and done < len(due):
             await asyncio.sleep(delay_seconds)
@@ -268,7 +286,9 @@ async def refresh_category_names() -> bool:
         checked = _now()
         async with db.get_db() as conn:
             for l3, name in on_page.items():
-                await db.upsert_category(conn, l3, l2_id, name, l1_id, checked_at=checked)
+                await db.upsert_category(
+                    conn, l3, l2_id, name, l1_id, checked_at=checked
+                )
             await db.mark_l3s_checked(conn, l2_id, checked)
             await conn.commit()
         if done % batch_size == 0 and done < len(pages):
@@ -283,9 +303,14 @@ async def import_deliveries() -> None:
     print("Fetching delivery list from Picnic...")
     try:
         all_deliveries = await picnic.get_deliveries()
-    except Exception as exc:
-        print(f"Error fetching deliveries: {type(exc).__name__}: {exc}", file=sys.stderr)
-        print("Run `uv run python scripts/preflight.py` to check the Picnic login.", file=sys.stderr)
+    except Exception as exc:  # noqa: BLE001 — nothing to import: report and exit
+        print(
+            f"Error fetching deliveries: {type(exc).__name__}: {exc}", file=sys.stderr
+        )
+        print(
+            "Run `uv run python scripts/preflight.py` to check the Picnic login.",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     # all_deliveries is typically a list of delivery summary dicts
@@ -306,7 +331,7 @@ async def import_deliveries() -> None:
     # would be "new" on every run and the run would never find nothing to do.
     pending: list[dict] = []
     cancelled = 0
-    deferred = 0   # still CURRENT now; failed fetches are added in the loop
+    deferred = 0  # still CURRENT now; failed fetches are added in the loop
     for summary in all_deliveries:
         delivery_id = picnic.delivery_id(summary)
         if not delivery_id or delivery_id in imported_ids:
@@ -329,7 +354,9 @@ async def import_deliveries() -> None:
         # database untouched, so `import_checkpoints` only grows with imports.
         print("Nothing new to import.")
         if deferred:
-            print(f"{deferred} delivery(ies) still in progress — a later run will import them.")
+            print(
+                f"{deferred} delivery(ies) still in progress — a later run will import them."
+            )
         return
 
     num_batches = (len(pending) + batch_size - 1) // batch_size
@@ -353,7 +380,7 @@ async def import_deliveries() -> None:
 
             try:
                 detail = await picnic.get_delivery(delivery_id)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 — deferred to the next run
                 print(f"\n  Warning: could not fetch delivery {delivery_id}: {exc}")
                 deferred += 1
                 continue
@@ -431,7 +458,9 @@ async def import_deliveries() -> None:
         f"{total_imported} in the database."
     )
     if deferred:
-        print(f"{deferred} delivery(ies) deferred — run the import again later to pick them up.")
+        print(
+            f"{deferred} delivery(ies) deferred — run the import again later to pick them up."
+        )
 
 
 if __name__ == "__main__":

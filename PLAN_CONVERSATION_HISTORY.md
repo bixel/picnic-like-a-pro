@@ -165,11 +165,16 @@ The only file that knows about policy. Nothing here imports `bot`.
 ### Config
 
 ```python
-MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "20"))   # moved out of bot.py
+MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "20"))  # moved out of bot.py
 MAX_HISTORY_MESSAGES = MAX_HISTORY_TURNS * 2
 
+
 def _persistence_enabled_globally() -> bool:
-    return os.getenv("PERSIST_CONVERSATIONS", "true").strip().lower() not in ("false", "0", "no")
+    return os.getenv("PERSIST_CONVERSATIONS", "true").strip().lower() not in (
+        "false",
+        "0",
+        "no",
+    )
 ```
 
 ### Serialization
@@ -189,6 +194,7 @@ def is_turn_start(message: dict) -> bool:
     """True if this message can safely be the first one sent to the API:
     a `user` message that is plain text, or whose blocks contain no tool_result."""
 
+
 def trim_history(messages: list[dict], max_messages: int) -> list[dict]:
     """Trim to at most max_messages, cutting only at a turn start.
     Scans forward from the naive cut point, so it may drop more than strictly
@@ -204,9 +210,11 @@ Guarantees the current slice violates: the first message is never an `assistant`
 ### State
 
 ```python
-_contexts: dict[int, list[dict]] = {}   # in-memory API window per chat
-_loaded_chats: set[int] = set()         # a defaultdict can't distinguish "unloaded" from "empty"
-_persist_flags: dict[int, bool] = {}    # per-chat opt-out cache
+_contexts: dict[int, list[dict]] = {}  # in-memory API window per chat
+_loaded_chats: set[int] = (
+    set()
+)  # a defaultdict can't distinguish "unloaded" from "empty"
+_persist_flags: dict[int, bool] = {}  # per-chat opt-out cache
 ```
 
 ### Public API
@@ -215,33 +223,43 @@ _persist_flags: dict[int, bool] = {}    # per-chat opt-out cache
 async def get_context(chat_id: int) -> list[dict]:
     """In-memory window, lazily loaded from the DB tail on first use."""
 
+
 async def commit_turn(chat_id: int, messages: list[dict], new_from: int) -> None:
     """Promote `messages` to the in-memory window and append messages[new_from:]
     to the archive as one turn."""
 
+
 # --- deletion (all invalidate the in-memory cache) ---
+
 
 async def clear_history(chat_id: int) -> int:
     """Forget a chat entirely: in-memory window and every stored row."""
 
+
 async def delete_turns(chat_id: int, turn_ids: Iterable[int]) -> int:
     """Delete specific turns. No command wired up yet; this is the seam."""
+
 
 async def delete_day(chat_id: int, day: date) -> int:
     """Delete every turn that started on `day` (UTC). Wraps delete_turns_in_range."""
 
+
 async def list_turns(chat_id: int) -> list[dict]:
     """Turn summaries for a chat, for a future 'what can I delete?' view."""
+
 
 def invalidate(chat_id: int) -> None:
     """Drop the cached window so the next get_context reloads from the DB.
     Every deletion path calls this — otherwise a deleted turn keeps living in
     memory and gets re-sent to the API until the process restarts."""
 
+
 # --- opt-out ---
+
 
 async def is_persistence_enabled(chat_id: int) -> bool:
     """Global env kill-switch AND per-chat chat_settings.persist_history."""
+
 
 async def set_persistence(chat_id: int, enabled: bool) -> None:
     """Persist the per-chat flag, refresh the cache, and delete stored rows when disabling."""
@@ -260,26 +278,28 @@ Remove `from collections import defaultdict` (line 12), `MAX_HISTORY_TURNS` (lin
 In `_run_claude` (lines 96-147), four changed lines:
 
 ```python
-    # Trim BEFORE appending the new turn, and only at a safe boundary, so the
-    # request can never start with an orphaned tool_result (API 400).
-    base = await history.get_context(chat_id)                                 # CHANGED
-    messages = history.trim_history(base, history.MAX_HISTORY_MESSAGES - 1)   # CHANGED
-    new_from = len(messages)                                                  # CHANGED
-    messages.append({"role": "user", "content": user_text})
+# Trim BEFORE appending the new turn, and only at a safe boundary, so the
+# request can never start with an orphaned tool_result (API 400).
+base = await history.get_context(chat_id)  # CHANGED
+messages = history.trim_history(base, history.MAX_HISTORY_MESSAGES - 1)  # CHANGED
+new_from = len(messages)  # CHANGED
+messages.append({"role": "user", "content": user_text})
 
-    while True:
-        response = await client.messages.create(...)   # unchanged
-        ...
-        # Normalize SDK pydantic blocks to plain dicts: JSON-serializable for
-        # storage, and accepted verbatim by the API on the way back in.
-        messages.append({                                                     # CHANGED
+while True:
+    response = await client.messages.create(...)  # unchanged
+    ...
+    # Normalize SDK pydantic blocks to plain dicts: JSON-serializable for
+    # storage, and accepted verbatim by the API on the way back in.
+    messages.append(
+        {  # CHANGED
             "role": "assistant",
             "content": history.normalize_content(response.content),
-        })
-        ...
-        # Final response — commit (memory + archive) and return text
-        await history.commit_turn(chat_id, messages, new_from)                # CHANGED
-        return assistant_text or "(no reply)"
+        }
+    )
+    ...
+    # Final response — commit (memory + archive) and return text
+    await history.commit_turn(chat_id, messages, new_from)  # CHANGED
+    return assistant_text or "(no reply)"
 ```
 
 `messages[new_from:]` is exactly the messages created this turn — which is also precisely the group that shares a `turn_id`. `tool_uses` keeps holding SDK objects (`tu.name`/`tu.input`/`tu.id` are read directly) — unchanged.
@@ -289,10 +309,13 @@ In `_run_claude` (lines 96-147), four changed lines:
 ```python
 async def _post_init(app: Application) -> None:
     from .db.queries import get_db  # noqa: PLC0415
+
     async with get_db():
         pass  # get_db() runs init_db(), creating any missing tables
-    logger.info("DB ready; conversation persistence: %s",
-                "on" if history._persistence_enabled_globally() else "off (kill-switch)")
+    logger.info(
+        "DB ready; conversation persistence: %s",
+        "on" if history._persistence_enabled_globally() else "off (kill-switch)",
+    )
 ```
 
 ## Step 6 — opt-out and deletion commands in `bot.py` (DONE)
@@ -305,10 +328,11 @@ async def cmd_forget(update, context) -> None:
     await history.clear_history(update.effective_chat.id)
     await update.message.reply_text("Forgotten — we're starting fresh.")
 
+
 async def cmd_privacy(update, context) -> None:
     """/privacy → show status; /privacy on|off → set it."""
     chat_id = update.effective_chat.id
-    arg = (context.args[0].lower() if context.args else "")
+    arg = context.args[0].lower() if context.args else ""
     if arg not in ("on", "off"):
         enabled = await history.is_persistence_enabled(chat_id)
         await update.message.reply_text(

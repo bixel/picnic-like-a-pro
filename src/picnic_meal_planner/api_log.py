@@ -185,9 +185,7 @@ class HttpCapture:
     status_code: int | None = None
     error: BaseException | None = None
     started_perf: float = field(default_factory=time.perf_counter)
-    requested_at: str = field(
-        default_factory=lambda: datetime.now(UTC).isoformat()
-    )
+    requested_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
 
 @dataclass
@@ -409,7 +407,7 @@ def install_picnic_capture(api: Any) -> bool:
         return response
 
     session.request = request
-    session._api_log_capture_installed = True
+    session._api_log_capture_installed = True  # noqa: SLF001 — our marker on the session
     return True
 
 
@@ -498,30 +496,30 @@ def _row(
     if not _may_store_bodies(provider, ctx):
         request_body = response_body = None
         url = _without_query(url)
-    return dict(
-        provider=provider,
-        operation=operation[:_MAX_OPERATION],
-        target=target[:_MAX_TARGET] if target else None,
-        http_method=http_method[:20] if http_method else None,
-        url=url,
-        request_headers=_headers_text(request_headers),
-        response_headers=_headers_text(response_headers),
-        status="error" if error is not None else "success",
-        http_status=(
+    return {
+        "provider": provider,
+        "operation": operation[:_MAX_OPERATION],
+        "target": target[:_MAX_TARGET] if target else None,
+        "http_method": http_method[:20] if http_method else None,
+        "url": url,
+        "request_headers": _headers_text(request_headers),
+        "response_headers": _headers_text(response_headers),
+        "status": "error" if error is not None else "success",
+        "http_status": (
             http_status if http_status is not None else _http_status_of(error)
         ),
-        duration_ms=timer.duration_ms,
-        error_type=type(error).__name__ if error is not None else None,
-        error_message=_error_message(error),
-        request_body=_body_text(request_body),
-        response_body=_body_text(response_body),
-        source=ctx.source if ctx else None,
-        run_id=ctx.run_id if ctx else None,
-        chat_id=ctx.chat_id if ctx else None,
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
-        requested_at=timer.requested_at,
-    )
+        "duration_ms": timer.duration_ms,
+        "error_type": type(error).__name__ if error is not None else None,
+        "error_message": _error_message(error),
+        "request_body": _body_text(request_body),
+        "response_body": _body_text(response_body),
+        "source": ctx.source if ctx else None,
+        "run_id": ctx.run_id if ctx else None,
+        "chat_id": ctx.chat_id if ctx else None,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "requested_at": timer.requested_at,
+    }
 
 
 def retention_days() -> int:
@@ -560,7 +558,7 @@ async def prune_expired() -> int | None:
         async with get_log_db() as session:
             removed = await db.prune_api_requests(session, keep_days=days)
             await session.commit()
-    except Exception:  # noqa: BLE001 — retention is housekeeping
+    except Exception:
         logger.warning("Could not prune the API request log", exc_info=True)
         return None
     return removed

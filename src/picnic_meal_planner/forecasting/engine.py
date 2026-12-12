@@ -16,18 +16,17 @@ this file without touching anything else.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any
+from datetime import UTC, datetime
 
 
 def _today() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _parse_dt(value: str) -> datetime:
     dt = datetime.fromisoformat(value)
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=UTC)
     return dt
 
 
@@ -92,7 +91,8 @@ def get_reorder_due(all_stats: list[dict]) -> list[dict]:
     """Return products whose reorder interval has already elapsed (urgency >= 1.0)."""
     enriched = [compute_urgency(s) for s in all_stats]
     overdue = [
-        item for item in enriched
+        item
+        for item in enriched
         if item.get("urgency_score") is not None and item["urgency_score"] >= 1.0
     ]
     overdue.sort(key=lambda x: x["urgency_score"], reverse=True)

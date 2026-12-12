@@ -27,7 +27,9 @@ class Category(Base):
 
     __tablename__ = "categories"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)  # L3 id
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=False
+    )  # L3 id
     l2_id: Mapped[int] = mapped_column(Integer, nullable=False)
     l1_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
@@ -45,7 +47,9 @@ class CategoryParent(Base):
 
     __tablename__ = "category_parents"
 
-    level: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)  # 1 or 2
+    level: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=False
+    )  # 1 or 2
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     # NULL: looked up, but the L1 page gave no name.
     name: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -65,7 +69,9 @@ class Product(Base):
     category_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("categories.id"), nullable=True
     )
-    last_seen_at: Mapped[str | None] = mapped_column(String, nullable=True)  # ISO datetime
+    last_seen_at: Mapped[str | None] = mapped_column(
+        String, nullable=True
+    )  # ISO datetime
 
     order_items: Mapped[list[OrderItem]] = relationship(back_populates="product")
     category_ref: Mapped[Category | None] = relationship(back_populates="products")
@@ -75,9 +81,13 @@ class Order(Base):
     __tablename__ = "orders"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    picnic_order_id: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
-    ordered_at: Mapped[str] = mapped_column(String, nullable=False)   # ISO datetime
-    delivered_at: Mapped[str | None] = mapped_column(String, nullable=True)  # ISO datetime
+    picnic_order_id: Mapped[str | None] = mapped_column(
+        String, unique=True, nullable=True
+    )
+    ordered_at: Mapped[str] = mapped_column(String, nullable=False)  # ISO datetime
+    delivered_at: Mapped[str | None] = mapped_column(
+        String, nullable=True
+    )  # ISO datetime
     total_price: Mapped[int | None] = mapped_column(Integer, nullable=True)  # cents
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -98,7 +108,9 @@ class OrderItem(Base):
         String, ForeignKey("products.id"), nullable=False
     )
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    unit_price: Mapped[int | None] = mapped_column(Integer, nullable=True)  # price at order time, cents
+    unit_price: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )  # price at order time, cents
 
     order: Mapped[Order] = relationship(back_populates="items")
     product: Mapped[Product] = relationship(back_populates="order_items")
@@ -224,26 +236,44 @@ class ApiRequest(Base):
     __tablename__ = "api_requests"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    provider: Mapped[str] = mapped_column(String, nullable=False)   # 'picnic' | 'openrouter'
-    operation: Mapped[str] = mapped_column(String, nullable=False)  # client method / endpoint
-    target: Mapped[str | None] = mapped_column(String, nullable=True)  # model id / resource id
-    http_method: Mapped[str | None] = mapped_column(String, nullable=True)  # GET / POST / ...
-    url: Mapped[str | None] = mapped_column(Text, nullable=True)  # full URL, incl. query string
-    request_headers: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON, redacted
-    response_headers: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON, redacted
-    status: Mapped[str] = mapped_column(String, nullable=False)     # 'success' | 'error'
+    provider: Mapped[str] = mapped_column(
+        String, nullable=False
+    )  # 'picnic' | 'openrouter'
+    operation: Mapped[str] = mapped_column(
+        String, nullable=False
+    )  # client method / endpoint
+    target: Mapped[str | None] = mapped_column(
+        String, nullable=True
+    )  # model id / resource id
+    http_method: Mapped[str | None] = mapped_column(
+        String, nullable=True
+    )  # GET / POST / ...
+    url: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )  # full URL, incl. query string
+    request_headers: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )  # JSON, redacted
+    response_headers: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )  # JSON, redacted
+    status: Mapped[str] = mapped_column(String, nullable=False)  # 'success' | 'error'
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     error_type: Mapped[str | None] = mapped_column(String, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    request_body: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON
+    request_body: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
     response_body: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
-    source: Mapped[str | None] = mapped_column(String, nullable=True)  # 'import_history' | ...
+    source: Mapped[str | None] = mapped_column(
+        String, nullable=True
+    )  # 'import_history' | ...
     run_id: Mapped[str | None] = mapped_column(String, nullable=True)
     chat_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # Telegram chat
     input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    requested_at: Mapped[str] = mapped_column(String, nullable=False)  # ISO datetime, start
+    requested_at: Mapped[str] = mapped_column(
+        String, nullable=False
+    )  # ISO datetime, start
 
     __table_args__ = (
         Index("idx_api_requests_time", "requested_at"),

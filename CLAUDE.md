@@ -30,7 +30,7 @@ All database access goes through **SQLAlchemy 2.0** with the async API.
 ```python
 async with get_db() as session:
     await db.some_write(session, ...)
-    await session.commit()        # caller's responsibility
+    await session.commit()  # caller's responsibility
 ```
 
 `save_checkpoint()` is the only query helper that commits internally — it is
@@ -561,12 +561,31 @@ Keep local test runs fast and focused on the code being changed. Run the full
 test suite locally **only when explicitly asked**; it runs automatically on
 merge requests, so full-suite verification is already covered remotely.
 
+## Linting and Formatting
+
+Ruff lints and formats all Python code.  Its version is pinned in the dev
+group and by `[tool.ruff] required-version` in `pyproject.toml`; the rules
+are that version's defaults plus `E402`, `PLC0415`, `SLF001` and `A002`.  An
+exception gets a `# noqa: <code>` with the reason on the same line.
+
+- **The pre-commit hook fixes** (`.pre-commit-config.yaml`): `ruff check
+  --fix`, then `ruff format`, on the staged files.  If it changes a file the
+  commit stops; `git add` the result and commit again.  It runs the ruff from
+  `uv.lock` through `uv run`.  Install it once per clone with
+  `uv run pre-commit install`.
+- **CI only checks** (the `ruff` job in `.github/workflows/test.yml`):
+  `ruff check` and `ruff format --check`; it fails when a commit skipped the hook.
+- To upgrade ruff, change the dev pin and `required-version` together, then
+  fix what the new defaults report.
+
 ---
 
 ## Key Commands
 
 ```bash
 uv sync                               # install dependencies
+uv run pre-commit install             # once per clone: lint + format on commit
+uv run ruff check . && uv run ruff format --check .  # what CI checks
 uv run bot                            # start Telegram bot
 uv run mcp-server                     # start MCP server (stdio)
 uv run web                            # start the reporting UI (http://localhost:8080)

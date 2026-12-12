@@ -16,23 +16,22 @@ Create Date: 2026-11-07 00:00:00.000000
 
 from __future__ import annotations
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision: str = "0007"
-down_revision: Union[str, None] = "0006"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = "0006"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     with op.batch_alter_table("api_requests") as batch_op:
         batch_op.add_column(sa.Column("chat_id", sa.Integer(), nullable=True))
-        batch_op.create_index(
-            "idx_api_requests_chat_time", ["chat_id", "requested_at"]
-        )
+        batch_op.create_index("idx_api_requests_chat_time", ["chat_id", "requested_at"])
 
 
 def downgrade() -> None:

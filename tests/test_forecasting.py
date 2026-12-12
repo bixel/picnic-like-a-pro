@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-
-import pytest
+from datetime import UTC, datetime, timedelta
 
 from picnic_meal_planner.db.queries import get_all_product_stats
 from picnic_meal_planner.forecasting import engine as forecasting
 
 
 def _dt(days_ago: float) -> str:
-    return (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
+    return (datetime.now(UTC) - timedelta(days=days_ago)).isoformat()
 
 
 def _make_stats(
@@ -41,15 +39,27 @@ class TestComputeUrgency:
         assert abs(result["days_since_last"] - 10.0) < 0.2
 
     def test_no_interval_gives_none_urgency(self):
-        result = forecasting.compute_urgency(_make_stats(avg_interval_days=None, order_count=1))
+        result = forecasting.compute_urgency(
+            _make_stats(avg_interval_days=None, order_count=1)
+        )
         assert result["urgency_score"] is None
         assert result["days_since_last"] is None
 
     def test_zero_interval_gives_none_urgency(self):
-        assert forecasting.compute_urgency(_make_stats(avg_interval_days=0.0))["urgency_score"] is None
+        assert (
+            forecasting.compute_urgency(_make_stats(avg_interval_days=0.0))[
+                "urgency_score"
+            ]
+            is None
+        )
 
     def test_negative_interval_gives_none_urgency(self):
-        assert forecasting.compute_urgency(_make_stats(avg_interval_days=-5.0))["urgency_score"] is None
+        assert (
+            forecasting.compute_urgency(_make_stats(avg_interval_days=-5.0))[
+                "urgency_score"
+            ]
+            is None
+        )
 
     def test_missing_last_ordered_gives_none_urgency(self):
         stats = _make_stats()
@@ -69,7 +79,9 @@ class TestComputeUrgency:
         assert result["urgency_score"] > 1.0
 
     def test_enriched_result_preserves_original_fields(self):
-        result = forecasting.compute_urgency(_make_stats(product_id="p_abc", order_count=10))
+        result = forecasting.compute_urgency(
+            _make_stats(product_id="p_abc", order_count=10)
+        )
         assert result["product_id"] == "p_abc"
         assert result["order_count"] == 10
 
@@ -78,12 +90,14 @@ class TestComputeUrgency:
         assert result["urgency_score"] == round(result["urgency_score"], 3)
 
     def test_days_since_last_is_rounded_to_1dp(self):
-        result = forecasting.compute_urgency(_make_stats(last_ordered_at_days_ago=8.123456))
+        result = forecasting.compute_urgency(
+            _make_stats(last_ordered_at_days_ago=8.123456)
+        )
         assert result["days_since_last"] == round(result["days_since_last"], 1)
 
     def test_naive_datetime_is_handled(self):
         stats = _make_stats()
-        stats["last_ordered_at"] = (datetime.now() - timedelta(days=8)).isoformat()
+        stats["last_ordered_at"] = (datetime.now() - timedelta(days=8)).isoformat()  # noqa: DTZ005
         assert forecasting.compute_urgency(stats)["urgency_score"] is not None
 
 
@@ -123,9 +137,16 @@ class TestForecastProducts:
         assert forecasting.forecast_products([stats], horizon_days=7) == []
 
     def test_multiple_products_mixed_urgency(self):
-        overdue = _make_stats("p_overdue", avg_interval_days=7.0, last_ordered_at_days_ago=9.0)
-        not_due = _make_stats("p_not", avg_interval_days=28.0, last_ordered_at_days_ago=8.0)
-        ids = [r["product_id"] for r in forecasting.forecast_products([overdue, not_due], horizon_days=7)]
+        overdue = _make_stats(
+            "p_overdue", avg_interval_days=7.0, last_ordered_at_days_ago=9.0
+        )
+        not_due = _make_stats(
+            "p_not", avg_interval_days=28.0, last_ordered_at_days_ago=8.0
+        )
+        ids = [
+            r["product_id"]
+            for r in forecasting.forecast_products([overdue, not_due], horizon_days=7)
+        ]
         assert "p_overdue" in ids
         assert "p_not" not in ids
 
@@ -161,12 +182,16 @@ class TestFullPipelineWithSeededDB:
     """End-to-end: seeded DB → get_all_product_stats → forecasting engine."""
 
     async def test_weekly_items_are_overdue(self, seeded_db_session):
-        overdue = forecasting.get_reorder_due(await get_all_product_stats(seeded_db_session))
+        overdue = forecasting.get_reorder_due(
+            await get_all_product_stats(seeded_db_session)
+        )
         ids = {r["product_id"] for r in overdue}
         assert {"p_milk_whole", "p_bread_whole", "p_bananas"} <= ids
 
     async def test_monthly_items_not_overdue(self, seeded_db_session):
-        overdue = forecasting.get_reorder_due(await get_all_product_stats(seeded_db_session))
+        overdue = forecasting.get_reorder_due(
+            await get_all_product_stats(seeded_db_session)
+        )
         ids = {r["product_id"] for r in overdue}
         assert "p_olive_oil" not in ids
         assert "p_rice" not in ids
@@ -191,11 +216,15 @@ class TestFullPipelineWithSeededDB:
         assert scores == sorted(scores, reverse=True)
 
     async def test_weekly_urgency_is_about_1_14(self, seeded_db_session):
-        stats = {s["product_id"]: s for s in await get_all_product_stats(seeded_db_session)}
+        stats = {
+            s["product_id"]: s for s in await get_all_product_stats(seeded_db_session)
+        }
         milk = forecasting.compute_urgency(stats["p_milk_whole"])
         assert 1.0 <= milk["urgency_score"] <= 1.3
 
     async def test_monthly_urgency_is_well_below_1(self, seeded_db_session):
-        stats = {s["product_id"]: s for s in await get_all_product_stats(seeded_db_session)}
+        stats = {
+            s["product_id"]: s for s in await get_all_product_stats(seeded_db_session)
+        }
         oil = forecasting.compute_urgency(stats["p_olive_oil"])
         assert oil["urgency_score"] < 0.5

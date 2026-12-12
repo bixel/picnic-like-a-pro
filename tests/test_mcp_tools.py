@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
@@ -68,7 +68,7 @@ class TestGetCategoriesTool:
 
     async def test_products_without_category_are_not_listed(self):
         assert await get_categories() == []
-        await search_products("melk")   # search tiles carry no category
+        await search_products("melk")  # search tiles carry no category
         assert await get_categories() == []
 
 
@@ -170,7 +170,7 @@ class TestGetFrequentlyOrderedTool:
 
 class TestRecordOrderTool:
     async def test_record_basic_order(self, db_path):
-        await search_products("melk")   # cache product so the FK resolves
+        await search_products("melk")  # cache product so the FK resolves
         result = await record_order(
             items=[{"product_id": "p_milk_whole", "quantity": 2, "unit_price": 119}]
         )
@@ -294,11 +294,13 @@ class TestGetReportTimeseriesTool:
 
     async def test_global_series_respects_the_date_range(self, seeded_db_path):
         full = await get_report_timeseries()
-        date_from = (datetime.now(timezone.utc) - timedelta(days=70)).date().isoformat()
+        date_from = (datetime.now(UTC) - timedelta(days=70)).date().isoformat()
         filtered = await get_report_timeseries(date_from=date_from)
 
         assert 0 < filtered["summary"]["orders"] < full["summary"]["orders"]
-        assert sum(b["spend"] for b in filtered["buckets"]) == filtered["summary"]["spend"]
+        assert (
+            sum(b["spend"] for b in filtered["buckets"]) == filtered["summary"]["spend"]
+        )
         assert filtered["summary"]["order_total"] == filtered["summary"]["spend"]
         assert 0 < filtered["summary"]["order_total"] < full["summary"]["order_total"]
 
@@ -322,11 +324,21 @@ class TestGetToolSchemas:
     def test_has_all_expected_tools(self):
         names = {s["name"] for s in get_tool_schemas()}
         assert {
-            "search_products", "get_categories", "get_cart", "add_to_cart",
-            "remove_from_cart", "clear_cart", "get_delivery_slots",
-            "get_order_history", "get_product_order_stats", "get_frequently_ordered",
-            "record_order", "forecast_order", "get_reorder_due",
-            "get_report_hierarchy", "get_report_timeseries",
+            "search_products",
+            "get_categories",
+            "get_cart",
+            "add_to_cart",
+            "remove_from_cart",
+            "clear_cart",
+            "get_delivery_slots",
+            "get_order_history",
+            "get_product_order_stats",
+            "get_frequently_ordered",
+            "record_order",
+            "forecast_order",
+            "get_reorder_due",
+            "get_report_hierarchy",
+            "get_report_timeseries",
         } <= names
 
     def test_each_schema_has_required_fields(self):
@@ -349,7 +361,9 @@ class TestCallTool:
         assert "error" in await call_tool("nonexistent_tool", {})
 
     async def test_dispatch_tool_with_kwargs(self, db_path):
-        assert isinstance(await call_tool("search_products", {"query": "melk", "limit": 3}), list)
+        assert isinstance(
+            await call_tool("search_products", {"query": "melk", "limit": 3}), list
+        )
 
     async def test_dispatch_clear_cart_without_confirm(self):
         assert "warning" in await call_tool("clear_cart", {"confirm": False})

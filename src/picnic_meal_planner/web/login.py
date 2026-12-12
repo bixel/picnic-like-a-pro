@@ -17,7 +17,7 @@ import logging
 import os
 import secrets
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from ..db import queries as db
 
@@ -47,7 +47,7 @@ async def create_login_link(user_id: int) -> str:
     posts it.
     """
     token = secrets.token_urlsafe(32)
-    expires_at = (datetime.now(timezone.utc) + LOGIN_TOKEN_TTL).isoformat()
+    expires_at = (datetime.now(UTC) + LOGIN_TOKEN_TTL).isoformat()
     async with db.get_db() as session:
         await db.create_login_token(session, _hash(token), user_id, expires_at)
         await session.commit()
@@ -82,7 +82,9 @@ def _signature(payload: str) -> str:
 
 def sign_session(user_id: int, now: float | None = None) -> str:
     """The cookie value for a session of *user_id* lasting :data:`SESSION_TTL`."""
-    expires = int((now if now is not None else time.time()) + SESSION_TTL.total_seconds())
+    expires = int(
+        (now if now is not None else time.time()) + SESSION_TTL.total_seconds()
+    )
     payload = f"{user_id}.{expires}"
     return f"{payload}.{_signature(payload)}"
 

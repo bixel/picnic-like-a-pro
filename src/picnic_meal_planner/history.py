@@ -52,7 +52,7 @@ MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "20"))
 MAX_HISTORY_MESSAGES = MAX_HISTORY_TURNS * 2
 
 
-def _persistence_enabled_globally() -> bool:
+def persistence_enabled_globally() -> bool:
     """Global kill-switch: PERSIST_CONVERSATIONS=false disables all storage."""
     return os.getenv("PERSIST_CONVERSATIONS", "true").strip().lower() not in (
         "false",
@@ -64,6 +64,7 @@ def _persistence_enabled_globally() -> bool:
 # ---------------------------------------------------------------------------
 # Safe truncation
 # ---------------------------------------------------------------------------
+
 
 def is_turn_start(message: dict) -> bool:
     """True if *message* can safely be the first one sent to the API.
@@ -153,9 +154,10 @@ def _reset_caches() -> None:
 # Opt-out
 # ---------------------------------------------------------------------------
 
+
 async def is_persistence_enabled(chat_id: int) -> bool:
     """True when both the global kill-switch and this chat's flag allow storage."""
-    if not _persistence_enabled_globally():
+    if not persistence_enabled_globally():
         return False
     if chat_id in _persist_flags:
         return _persist_flags[chat_id]
@@ -166,7 +168,7 @@ async def is_persistence_enabled(chat_id: int) -> bool:
             settings = await get_chat_settings(session, chat_id)
         if settings is not None:
             enabled = bool(settings["persist_history"])
-    except Exception:  # noqa: BLE001 — never let a DB fault break a chat
+    except Exception:
         logger.exception("Could not read chat settings for chat %d", chat_id)
         return False  # fail closed: don't store when we can't confirm consent
 
@@ -201,6 +203,7 @@ async def set_persistence(chat_id: int, enabled: bool) -> None:
 # something a user asked to have deleted is the wrong default.
 # ---------------------------------------------------------------------------
 
+
 async def get_context(chat_id: int) -> list[dict]:
     """Return the in-memory API window, lazily loading from the DB on first use."""
     if chat_id in _loaded_chats:
@@ -217,7 +220,7 @@ async def get_context(chat_id: int) -> list[dict]:
             # Belt and braces: repairs a head left ragged by a skipped corrupt
             # row, which turn-aware loading alone does not cover.
             messages = trim_history(stored, MAX_HISTORY_MESSAGES)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("Could not load history for chat %d", chat_id)
             messages = []
 
@@ -241,10 +244,9 @@ async def commit_turn(chat_id: int, messages: list[dict], new_from: int) -> None
 
     try:
         # Serialises turn-id allocation for this chat; see _turn_locks above.
-        async with _turn_lock(chat_id):
-            async with get_db() as session:
-                await append_turn(session, chat_id, new_messages)
-                await session.commit()
+        async with _turn_lock(chat_id), get_db() as session:
+            await append_turn(session, chat_id, new_messages)
+            await session.commit()
     except Exception as exc:  # noqa: BLE001
         # Deliberately not logger.exception: a DBAPIError traceback can carry
         # the statement being executed, and the row here is the message itself.
@@ -256,6 +258,7 @@ async def commit_turn(chat_id: int, messages: list[dict], new_from: int) -> None
 # ---------------------------------------------------------------------------
 # Deletion
 # ---------------------------------------------------------------------------
+
 
 async def clear_history(chat_id: int) -> int:
     """Forget a chat entirely: the in-memory window and every stored row.

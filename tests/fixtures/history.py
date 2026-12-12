@@ -24,12 +24,12 @@ Expected forecasting outcomes at test time:
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from picnic_meal_planner.picnic.mock_client import (
-    CATALOG,
     _FREQUENCY_INDICES,
     _ORDER_PATTERNS,
+    CATALOG,
 )
 
 
@@ -54,22 +54,32 @@ async def seed_database(session, reference_time: datetime | None = None) -> None
     )
     from picnic_meal_planner.picnic.mock_client import _CATEGORY_IDS
 
-    now = reference_time or datetime.now(timezone.utc)
+    now = reference_time or datetime.now(UTC)
     price_lookup = {p["id"]: p["price"] for p in CATALOG}
 
     # Every catalog product is upserted so order_items FK constraints pass.
     for product in CATALOG:
-        await upsert_product(session, {
-            "id": product["id"],
-            "name": product["name"],
-            "unit_price": product["price"],
-            "unit_quantity": product["unit_quantity"],
-            "image_id": product.get("image_id"),
-        })
+        await upsert_product(
+            session,
+            {
+                "id": product["id"],
+                "name": product["name"],
+                "unit_price": product["price"],
+                "unit_quantity": product["unit_quantity"],
+                "image_id": product.get("image_id"),
+            },
+        )
         l1_id, l2_id, l3_id = _CATEGORY_IDS[product["category"]]
-        await set_product_category(session, product["id"], {
-            "l1_id": l1_id, "l2_id": l2_id, "l3_id": l3_id, "name": product["category"],
-        })
+        await set_product_category(
+            session,
+            product["id"],
+            {
+                "l1_id": l1_id,
+                "l2_id": l2_id,
+                "l3_id": l3_id,
+                "name": product["category"],
+            },
+        )
 
     for i in range(25):
         ordered_at = _order_time(now, i)
@@ -83,7 +93,9 @@ async def seed_database(session, reference_time: datetime | None = None) -> None
             session,
             picnic_order_id=f"mock_delivery_{i + 1:03d}",
             ordered_at=ordered_at,
-            delivered_at=(datetime.fromisoformat(ordered_at) + timedelta(days=1)).isoformat(),
+            delivered_at=(
+                datetime.fromisoformat(ordered_at) + timedelta(days=1)
+            ).isoformat(),
             total_price=sum(price_lookup[pid] * qty for pid, qty in items),
         )
 

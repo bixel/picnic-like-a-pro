@@ -9,10 +9,14 @@ from picnic_meal_planner import reporting
 
 def _product(pid, l3=None, l2=None, l1=None, **names):
     return {
-        "id": pid, "name": pid.title(),
-        "l3_id": l3, "l3_name": names.get("l3_name"),
-        "l2_id": l2, "l2_name": names.get("l2_name"),
-        "l1_id": l1, "l1_name": names.get("l1_name"),
+        "id": pid,
+        "name": pid.title(),
+        "l3_id": l3,
+        "l3_name": names.get("l3_name"),
+        "l2_id": l2,
+        "l2_name": names.get("l2_name"),
+        "l1_id": l1,
+        "l1_name": names.get("l1_name"),
     }
 
 
@@ -38,7 +42,9 @@ ORDER_LINES = [
 
 
 def _lines(date_from=None, date_to=None):
-    return reporting.build_lines(reporting.order_days(ORDERS, date_from, date_to), ORDER_LINES)
+    return reporting.build_lines(
+        reporting.order_days(ORDERS, date_from, date_to), ORDER_LINES
+    )
 
 
 class TestReporting:
@@ -66,8 +72,15 @@ class TestReporting:
         frisch = reporting.hierarchy(_lines(), PRODUCTS)["children"][1]
         l2 = frisch["children"][0]
         l3 = l2["children"][0]
-        assert (l2["level"], l2["name"], l3["level"], l3["name"]) == ("l2", "Molkerei", "l3", "Milch")
-        assert [(p["level"], p["id"], p["spend"], p["orders"]) for p in l3["children"]] == [
+        assert (l2["level"], l2["name"], l3["level"], l3["name"]) == (
+            "l2",
+            "Molkerei",
+            "l3",
+            "Milch",
+        )
+        assert [
+            (p["level"], p["id"], p["spend"], p["orders"]) for p in l3["children"]
+        ] == [
             ("product", "milk", 310, 2),
             ("product", "oat", 200, 1),
         ]
@@ -93,20 +106,29 @@ class TestReporting:
             {"level": "l1", "id": "10", "name": "Frisch"},
             {"level": "l2", "id": "20", "name": "Molkerei"},
         ]
-        assert reporting.select_node(PRODUCTS, "global", "all") == ([], {"milk", "oat", "pils", "bag"})
+        assert reporting.select_node(PRODUCTS, "global", "all") == (
+            [],
+            {"milk", "oat", "pils", "bag"},
+        )
         assert reporting.select_node(PRODUCTS, "uncategorised", "none")[1] == {"bag"}
-        assert reporting.select_node(PRODUCTS, "product", "pils")[0][-1]["name"] == "Pils"
+        assert (
+            reporting.select_node(PRODUCTS, "product", "pils")[0][-1]["name"] == "Pils"
+        )
         assert reporting.select_node(PRODUCTS, "l3", "999") is None
 
     def test_monthly_series_fills_gaps(self):
         series = reporting.timeseries(_lines(), "month")
         assert [(b["start"], b["spend"], b["orders"]) for b in series] == [
-            ("2026-01-01", 800, 1), ("2026-02-01", 0, 0), ("2026-03-01", 310, 1),
+            ("2026-01-01", 800, 1),
+            ("2026-02-01", 0, 0),
+            ("2026-03-01", 310, 1),
         ]
 
     def test_weekly_series_starts_on_monday(self):
         series = reporting.timeseries(_lines(), "week")
-        assert series[0]["start"] == "2026-01-05" and series[-1]["start"] == "2026-03-16"
+        assert (
+            series[0]["start"] == "2026-01-05" and series[-1]["start"] == "2026-03-16"
+        )
         assert len(series) == 11
 
     def test_month_buckets_cross_the_year_end(self):
@@ -114,23 +136,35 @@ class TestReporting:
             reporting.Line(date(2025, 12, 31), 1, "milk", 1, 1),
             reporting.Line(date(2026, 1, 1), 2, "milk", 1, 1),
         ]
-        assert [b["start"] for b in reporting.timeseries(lines, "month")] == ["2025-12-01", "2026-01-01"]
+        assert [b["start"] for b in reporting.timeseries(lines, "month")] == [
+            "2025-12-01",
+            "2026-01-01",
+        ]
 
     def test_empty_series_and_summary(self):
         assert reporting.timeseries([], "week") == []
         assert reporting.summary([]) == {
-            "spend": 0, "units": 0, "orders": 0, "first_order": None, "last_order": None,
+            "spend": 0,
+            "units": 0,
+            "orders": 0,
+            "first_order": None,
+            "last_order": None,
         }
 
     def test_summary(self):
         assert reporting.summary(_lines()) == {
-            "spend": 1110, "units": 8, "orders": 2,
-            "first_order": "2026-01-05", "last_order": "2026-03-20",
+            "spend": 1110,
+            "units": 8,
+            "orders": 2,
+            "first_order": "2026-01-05",
+            "last_order": "2026-03-20",
         }
 
     def test_report_composition_applies_the_same_date_range(self):
         date_to = date(2026, 1, 31)
-        tree = reporting.hierarchy_report(ORDERS, ORDER_LINES, PRODUCTS, date_to=date_to)
+        tree = reporting.hierarchy_report(
+            ORDERS, ORDER_LINES, PRODUCTS, date_to=date_to
+        )
         assert (tree["spend"], tree["units"], tree["orders"]) == (800, 3, 1)
 
         report = reporting.timeseries_report(
@@ -147,6 +181,9 @@ class TestReporting:
         assert report["buckets"] == [
             {"start": "2026-01-01", "spend": 800, "units": 3, "orders": 1}
         ]
-        assert reporting.timeseries_report(
-            ORDERS, ORDER_LINES, PRODUCTS, "l3", "999", "month"
-        ) is None
+        assert (
+            reporting.timeseries_report(
+                ORDERS, ORDER_LINES, PRODUCTS, "l3", "999", "month"
+            )
+            is None
+        )

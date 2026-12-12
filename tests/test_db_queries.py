@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import func, select
@@ -12,7 +12,7 @@ from picnic_meal_planner.db.models import Category, CategoryParent, Order, Produ
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 SAMPLE_PRODUCT = {
@@ -34,7 +34,9 @@ class TestUpsertProduct:
 
     async def test_update_existing_product(self, db_session):
         await db.upsert_product(db_session, SAMPLE_PRODUCT)
-        await db.upsert_product(db_session, {**SAMPLE_PRODUCT, "name": "Updated", "unit_price": 129})
+        await db.upsert_product(
+            db_session, {**SAMPLE_PRODUCT, "name": "Updated", "unit_price": 129}
+        )
         await db_session.commit()
         row = await db.get_product(db_session, "p_test_milk")
         assert row["name"] == "Updated"
@@ -55,7 +57,9 @@ class TestUpsertProduct:
 
     async def test_upsert_without_unit_price_key_keeps_existing_price(self, db_session):
         await db.upsert_product(db_session, SAMPLE_PRODUCT)
-        await db.upsert_product(db_session, {"id": SAMPLE_PRODUCT["id"], "name": "Renamed"})
+        await db.upsert_product(
+            db_session, {"id": SAMPLE_PRODUCT["id"], "name": "Renamed"}
+        )
         await db_session.commit()
         row = await db.get_product(db_session, "p_test_milk")
         assert row["name"] == "Renamed"
@@ -64,7 +68,9 @@ class TestUpsertProduct:
     async def test_upsert_sets_last_seen_at(self, db_session):
         await db.upsert_product(db_session, SAMPLE_PRODUCT)
         await db_session.commit()
-        assert (await db.get_product(db_session, "p_test_milk"))["last_seen_at"] is not None
+        assert (await db.get_product(db_session, "p_test_milk"))[
+            "last_seen_at"
+        ] is not None
 
 
 class TestGetProduct:
@@ -96,7 +102,9 @@ class TestProductCategories:
     async def test_upsert_keeps_the_category_id(self, db_session):
         await db.upsert_product(db_session, SAMPLE_PRODUCT)
         await db.set_product_category(
-            db_session, "p_test_milk", {"l1_id": 1, "l2_id": 2, "l3_id": 3, "name": "Milk"}
+            db_session,
+            "p_test_milk",
+            {"l1_id": 1, "l2_id": 2, "l3_id": 3, "name": "Milk"},
         )
         await db.upsert_product(db_session, SAMPLE_PRODUCT)
         row = await db.get_product(db_session, "p_test_milk")
@@ -106,15 +114,21 @@ class TestProductCategories:
         for pid, l2, l3 in (("p_beer", 20, 30), ("p_wine", 21, 31)):
             await db.upsert_product(db_session, {**SAMPLE_PRODUCT, "id": pid})
             await db.set_product_category(
-                db_session, pid, {"l1_id": 1, "l2_id": l2, "l3_id": l3, "name": "Alkoholfrei"}
+                db_session,
+                pid,
+                {"l1_id": 1, "l2_id": l2, "l3_id": l3, "name": "Alkoholfrei"},
             )
-        listed = [c for c in await db.get_categories(db_session) if c["name"] == "Alkoholfrei"]
-        assert [(c["category_id"], c["product_count"]) for c in listed] == [(30, 1), (31, 1)]
+        listed = [
+            c for c in await db.get_categories(db_session) if c["name"] == "Alkoholfrei"
+        ]
+        assert [(c["category_id"], c["product_count"]) for c in listed] == [
+            (30, 1),
+            (31, 1),
+        ]
         products = await db.get_products_in_category(db_session, category_id=31)
         assert [p["id"] for p in products] == ["p_wine"]
         by_name = await db.get_products_in_category(db_session, "Alkoholfrei")
         assert {p["id"] for p in by_name} == {"p_beer", "p_wine"}
-
 
     async def test_renaming_a_category_renames_it_for_every_product(self, db_session):
         for pid in ("p_a", "p_b"):
@@ -126,18 +140,30 @@ class TestProductCategories:
             db_session, "p_b", {"l1_id": None, "l2_id": 2, "l3_id": 3, "name": "Milch"}
         )
         assert await db.get_categories(db_session) == [
-            {"name": "Milch", "category_id": 3, "product_count": 2,
-             "l1_id": 1, "l1_name": None, "l2_id": 2, "l2_name": None},
+            {
+                "name": "Milch",
+                "category_id": 3,
+                "product_count": 2,
+                "l1_id": 1,
+                "l1_name": None,
+                "l2_id": 2,
+                "l2_name": None,
+            },
         ]
         assert (await db.get_product(db_session, "p_a"))["category"] == "Milch"
-        assert {p["id"] for p in await db.get_products_in_category(db_session, "Milch")} == {
-            "p_a", "p_b",
+        assert {
+            p["id"] for p in await db.get_products_in_category(db_session, "Milch")
+        } == {
+            "p_a",
+            "p_b",
         }
         assert await db.get_products_in_category(db_session, "Milk") == []
         # A missing L1 id keeps the stored one.
         assert (await db_session.get(Category, 3)).l1_id == 1
 
-    async def test_a_category_under_another_parent_is_not_overwritten(self, db_session, caplog):
+    async def test_a_category_under_another_parent_is_not_overwritten(
+        self, db_session, caplog
+    ):
         for pid in ("p_a", "p_b"):
             await db.upsert_product(db_session, {**SAMPLE_PRODUCT, "id": pid})
         assert await db.set_product_category(
@@ -161,14 +187,18 @@ class TestProductCategories:
         assert await db.l1_ids_due(db_session, retry_before=now) == {1: [2]}
 
         await db.upsert_category_parent(db_session, 1, 1, "Fruehstueck", now)
-        assert await db.l1_ids_due(db_session, retry_before=now) == {1: [2]}   # L2 unnamed
+        assert await db.l1_ids_due(db_session, retry_before=now) == {
+            1: [2]
+        }  # L2 unnamed
 
         await db.upsert_category_parent(db_session, 2, 2, "Aufstrich", now)
         await db.upsert_category_parent(db_session, 2, 2, "Aufstriche", now)
         assert await db.l1_ids_due(db_session, retry_before=now) == {}
         [listed] = await db.get_categories(db_session)
         assert (listed["l1_name"], listed["l2_name"], listed["name"]) == (
-            "Fruehstueck", "Aufstriche", "Honig",
+            "Fruehstueck",
+            "Aufstriche",
+            "Honig",
         )
 
     async def test_an_unknown_l1_is_not_looked_up(self, db_session):
@@ -190,22 +220,32 @@ class TestProductCategories:
 
     async def test_names_are_refreshed_once_stale(self, db_session):
         await db.upsert_category(db_session, 3, 2, "Honig", 1, checked_at="2026-10-01")
-        await db.upsert_category(db_session, 4, 2, "Marmelade", 1, checked_at="2026-11-01")
+        await db.upsert_category(
+            db_session, 4, 2, "Marmelade", 1, checked_at="2026-11-01"
+        )
         await db.upsert_category(db_session, 5, 6, "Brot", None)
         await db.upsert_category_parent(db_session, 1, 1, "Fruehstueck", "2026-10-01")
         await db.upsert_category_parent(db_session, 2, 2, "Aufstrich", "2026-11-01")
 
-        assert await db.l1_ids_due(
-            db_session, retry_before="2026-10-01", refresh_before="2026-09-01"
-        ) == {}
+        assert (
+            await db.l1_ids_due(
+                db_session, retry_before="2026-10-01", refresh_before="2026-09-01"
+            )
+            == {}
+        )
         assert await db.l1_ids_due(
             db_session, retry_before="2026-10-01", refresh_before="2026-10-15"
         ) == {1: [2]}
         # Never checked first, then the oldest L3 of each L2.
-        assert await db.l2_pages_due(db_session, refresh_before="2026-10-15", limit=5) == [
-            (6, 5, None), (2, 3, 1),
+        assert await db.l2_pages_due(
+            db_session, refresh_before="2026-10-15", limit=5
+        ) == [
+            (6, 5, None),
+            (2, 3, 1),
         ]
-        assert await db.l2_pages_due(db_session, refresh_before="2026-10-15", limit=1) == [
+        assert await db.l2_pages_due(
+            db_session, refresh_before="2026-10-15", limit=1
+        ) == [
             (6, 5, None),
         ]
         assert await db.l2_pages_due(db_session, refresh_before=None, limit=5) == []
@@ -213,7 +253,9 @@ class TestProductCategories:
     async def test_a_rename_is_logged(self, db_session, caplog):
         caplog.set_level("INFO", logger="picnic_meal_planner.db.queries")
         await db.upsert_category(db_session, 3, 2, "Honig", 1)
-        assert await db.upsert_category(db_session, 3, 2, "Bienenhonig", 7, checked_at="t")
+        assert await db.upsert_category(
+            db_session, 3, 2, "Bienenhonig", 7, checked_at="t"
+        )
         stored = await db_session.get(Category, 3)
         assert (stored.name, stored.l1_id, stored.checked_at) == ("Bienenhonig", 7, "t")
         assert "renamed from 'Honig' to 'Bienenhonig'" in caplog.text
@@ -230,13 +272,19 @@ class TestInsertOrder:
         assert await db.insert_order(db_session, ordered_at=_now_iso()) > 0
 
     async def test_insert_order_with_picnic_id(self, db_session):
-        oid = await db.insert_order(db_session, picnic_order_id="picnic_001", ordered_at=_now_iso())
+        oid = await db.insert_order(
+            db_session, picnic_order_id="picnic_001", ordered_at=_now_iso()
+        )
         assert oid > 0
 
     async def test_duplicate_picnic_id_returns_existing_id(self, db_session):
-        oid1 = await db.insert_order(db_session, picnic_order_id="dup", ordered_at=_now_iso())
+        oid1 = await db.insert_order(
+            db_session, picnic_order_id="dup", ordered_at=_now_iso()
+        )
         await db_session.commit()
-        oid2 = await db.insert_order(db_session, picnic_order_id="dup", ordered_at=_now_iso())
+        oid2 = await db.insert_order(
+            db_session, picnic_order_id="dup", ordered_at=_now_iso()
+        )
         assert oid1 == oid2
 
     async def test_duplicate_picnic_id_does_not_create_second_row(self, db_session):
@@ -273,7 +321,9 @@ class TestInsertOrder:
 
 class TestGetOrderId:
     async def test_returns_id_of_imported_order(self, db_session):
-        oid = await db.insert_order(db_session, picnic_order_id="known", ordered_at=_now_iso())
+        oid = await db.insert_order(
+            db_session, picnic_order_id="known", ordered_at=_now_iso()
+        )
         await db_session.commit()
         assert await db.get_order_id(db_session, "known") == oid
 
@@ -299,7 +349,11 @@ class TestInsertOrderItem:
         await db.upsert_product(db_session, SAMPLE_PRODUCT)
         oid = await db.insert_order(db_session, ordered_at=_now_iso())
         await db.insert_order_item(
-            db_session, order_id=oid, product_id="p_test_milk", quantity=2, unit_price=119
+            db_session,
+            order_id=oid,
+            product_id="p_test_milk",
+            quantity=2,
+            unit_price=119,
         )
         await db_session.commit()
         history = await db.get_order_history(db_session, limit=1)
@@ -307,10 +361,16 @@ class TestInsertOrderItem:
 
     async def test_multiple_items_per_order(self, db_session):
         await db.upsert_product(db_session, SAMPLE_PRODUCT)
-        await db.upsert_product(db_session, {**SAMPLE_PRODUCT, "id": "p_test_bread", "name": "Bread"})
+        await db.upsert_product(
+            db_session, {**SAMPLE_PRODUCT, "id": "p_test_bread", "name": "Bread"}
+        )
         oid = await db.insert_order(db_session, ordered_at=_now_iso())
-        await db.insert_order_item(db_session, order_id=oid, product_id="p_test_milk", quantity=1)
-        await db.insert_order_item(db_session, order_id=oid, product_id="p_test_bread", quantity=3)
+        await db.insert_order_item(
+            db_session, order_id=oid, product_id="p_test_milk", quantity=1
+        )
+        await db.insert_order_item(
+            db_session, order_id=oid, product_id="p_test_bread", quantity=3
+        )
         await db_session.commit()
         assert len((await db.get_order_history(db_session, limit=1))[0]["items"]) == 2
 
@@ -330,7 +390,10 @@ class TestGetOrderHistory:
         assert len(await db.get_order_history(seeded_db_session, limit=3)) == 3
 
     async def test_orders_sorted_by_date_descending(self, seeded_db_session):
-        dates = [h["ordered_at"] for h in await db.get_order_history(seeded_db_session, limit=25)]
+        dates = [
+            h["ordered_at"]
+            for h in await db.get_order_history(seeded_db_session, limit=25)
+        ]
         assert dates == sorted(dates, reverse=True)
 
     async def test_days_back_narrows_results(self, seeded_db_session):
@@ -340,10 +403,18 @@ class TestGetOrderHistory:
 
     async def test_days_back_30_returns_about_4_orders(self, seeded_db_session):
         # Newest order is 8 days ago, then 15, 22, 29 days ago
-        assert 3 <= len(await db.get_order_history(seeded_db_session, limit=50, days_back=30)) <= 5
+        assert (
+            3
+            <= len(
+                await db.get_order_history(seeded_db_session, limit=50, days_back=30)
+            )
+            <= 5
+        )
 
     async def test_items_have_product_name(self, seeded_db_session):
-        for item in (await db.get_order_history(seeded_db_session, limit=1))[0]["items"]:
+        for item in (await db.get_order_history(seeded_db_session, limit=1))[0][
+            "items"
+        ]:
             assert item["product_name"] is not None
 
     async def test_all_25_orders_retrievable(self, seeded_db_session):
@@ -352,10 +423,14 @@ class TestGetOrderHistory:
 
 class TestGetProductOrderStats:
     async def test_returns_none_for_unknown_product(self, seeded_db_session):
-        assert await db.get_product_order_stats(seeded_db_session, "p_nonexistent") is None
+        assert (
+            await db.get_product_order_stats(seeded_db_session, "p_nonexistent") is None
+        )
 
     async def test_weekly_product_has_correct_order_count(self, seeded_db_session):
-        assert (await db.get_product_order_stats(seeded_db_session, "p_milk_whole"))["order_count"] == 25
+        assert (await db.get_product_order_stats(seeded_db_session, "p_milk_whole"))[
+            "order_count"
+        ] == 25
 
     async def test_weekly_product_interval_is_7_days(self, seeded_db_session):
         stats = await db.get_product_order_stats(seeded_db_session, "p_milk_whole")
@@ -375,12 +450,19 @@ class TestGetProductOrderStats:
         assert stats["avg_interval_days"] is None
 
     async def test_avg_quantity_reflects_seeded_pattern(self, seeded_db_session):
-        assert (await db.get_product_order_stats(seeded_db_session, "p_milk_whole"))["avg_quantity"] == 2.0
+        assert (await db.get_product_order_stats(seeded_db_session, "p_milk_whole"))[
+            "avg_quantity"
+        ] == 2.0
 
     async def test_result_has_required_fields(self, seeded_db_session):
         stats = await db.get_product_order_stats(seeded_db_session, "p_milk_whole")
-        assert {"product_id", "order_count", "avg_quantity",
-                "avg_interval_days", "last_ordered_at"} <= stats.keys()
+        assert {
+            "product_id",
+            "order_count",
+            "avg_quantity",
+            "avg_interval_days",
+            "last_ordered_at",
+        } <= stats.keys()
 
 
 class TestGetFrequentlyOrdered:
@@ -388,7 +470,10 @@ class TestGetFrequentlyOrdered:
         assert await db.get_frequently_ordered(db_session) == []
 
     async def test_sorted_by_count_descending(self, seeded_db_session):
-        counts = [r["order_count"] for r in await db.get_frequently_ordered(seeded_db_session, limit=20)]
+        counts = [
+            r["order_count"]
+            for r in await db.get_frequently_ordered(seeded_db_session, limit=20)
+        ]
         assert counts == sorted(counts, reverse=True)
 
     async def test_weekly_staples_at_top(self, seeded_db_session):
@@ -400,7 +485,12 @@ class TestGetFrequentlyOrdered:
 
     async def test_result_has_required_fields(self, seeded_db_session):
         for item in await db.get_frequently_ordered(seeded_db_session, limit=5):
-            assert {"product_id", "order_count", "avg_quantity", "last_ordered_at"} <= item.keys()
+            assert {
+                "product_id",
+                "order_count",
+                "avg_quantity",
+                "last_ordered_at",
+            } <= item.keys()
 
 
 class TestGetAllProductStats:
@@ -408,11 +498,15 @@ class TestGetAllProductStats:
         assert await db.get_all_product_stats(db_session) == []
 
     async def test_requires_at_least_2_orders(self, seeded_db_session):
-        ids = {r["product_id"] for r in await db.get_all_product_stats(seeded_db_session)}
+        ids = {
+            r["product_id"] for r in await db.get_all_product_stats(seeded_db_session)
+        }
         assert "p_tomato_sauce" not in ids
 
     async def test_includes_products_with_multiple_orders(self, seeded_db_session):
-        ids = {r["product_id"] for r in await db.get_all_product_stats(seeded_db_session)}
+        ids = {
+            r["product_id"] for r in await db.get_all_product_stats(seeded_db_session)
+        }
         assert {"p_milk_whole", "p_coffee", "p_spaghetti"} <= ids
 
     async def test_includes_avg_interval_days(self, seeded_db_session):
@@ -442,17 +536,29 @@ class TestGetAllProductStats:
             assert single["order_count"] == row["order_count"]
 
     async def test_weekly_interval_correct(self, seeded_db_session):
-        stats = {r["product_id"]: r for r in await db.get_all_product_stats(seeded_db_session)}
+        stats = {
+            r["product_id"]: r
+            for r in await db.get_all_product_stats(seeded_db_session)
+        }
         assert 6.5 <= stats["p_milk_whole"]["avg_interval_days"] <= 7.5
 
     async def test_biweekly_interval_correct(self, seeded_db_session):
-        stats = {r["product_id"]: r for r in await db.get_all_product_stats(seeded_db_session)}
+        stats = {
+            r["product_id"]: r
+            for r in await db.get_all_product_stats(seeded_db_session)
+        }
         assert 13.0 <= stats["p_coffee"]["avg_interval_days"] <= 15.0
 
     async def test_result_has_required_fields(self, seeded_db_session):
         for item in await db.get_all_product_stats(seeded_db_session):
-            assert {"product_id", "order_count", "avg_quantity", "last_ordered_at",
-                    "first_ordered_at", "avg_interval_days"} <= item.keys()
+            assert {
+                "product_id",
+                "order_count",
+                "avg_quantity",
+                "last_ordered_at",
+                "first_ordered_at",
+                "avg_interval_days",
+            } <= item.keys()
 
 
 class TestCheckpoints:
@@ -460,7 +566,9 @@ class TestCheckpoints:
         assert await db.get_latest_checkpoint(db_session) is None
 
     async def test_save_and_retrieve_checkpoint(self, db_session):
-        await db.save_checkpoint(db_session, last_delivery_id="delivery_010", total_imported=10)
+        await db.save_checkpoint(
+            db_session, last_delivery_id="delivery_010", total_imported=10
+        )
         result = await db.get_latest_checkpoint(db_session)
         assert result["last_delivery_id"] == "delivery_010"
         assert result["total_imported"] == 10
@@ -468,7 +576,10 @@ class TestCheckpoints:
 
     async def test_finished_checkpoint(self, db_session):
         await db.save_checkpoint(
-            db_session, last_delivery_id="delivery_025", total_imported=25, finished=True
+            db_session,
+            last_delivery_id="delivery_025",
+            total_imported=25,
+            finished=True,
         )
         assert (await db.get_latest_checkpoint(db_session))["finished"] == 1
 

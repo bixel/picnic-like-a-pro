@@ -29,9 +29,11 @@ web = "picnic_meal_planner.web.app:main"
 
 [dependency-groups]
 dev = [
+    "pre-commit>=4.7.0",
     "pytest>=8.0",
     "pytest-asyncio>=0.24",
     "pytest-cov>=5.0",
+    "ruff==0.16.9",
 ]
 
 [build-system]
@@ -40,6 +42,30 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/picnic_meal_planner"]
+
+[tool.ruff]
+# The lint rules are ruff's defaults for this exact version (0.16 selects a
+# curated rule set, which changes between releases), so the version is pinned
+# here and in the dev group: another ruff refuses to run rather than lint
+# against different rules.  Upgrade both together and fix what the new
+# defaults report.
+required-version = "==0.16.9"
+
+[tool.ruff.lint]
+# On top of the defaults.  Each exception carries a `noqa` that says why.
+extend-select = [
+    "E402",     # imports after load_dotenv() / sys.path setup
+    "PLC0415",  # imports inside functions (circular imports, slow libraries)
+    "SLF001",   # private members used from outside their module
+    "A002",     # parameters shadowing builtins
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests import after fixtures set the environment and test private helpers.
+"tests/**" = ["PLC0415", "SLF001"]
+# Scripts import inside each command or check, so a missing dependency or
+# setting fails that one step with a message, not the whole script at startup.
+"scripts/**" = ["PLC0415"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

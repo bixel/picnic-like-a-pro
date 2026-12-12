@@ -82,6 +82,7 @@ def source_of(name: str, shell_snapshot: dict[str, str], dotenv_path: str) -> st
 # Checks
 # ---------------------------------------------------------------------------
 
+
 def check_env_sources(shell: dict[str, str], dotenv_path: str) -> None:
     record(
         OK if dotenv_path else WARN,
@@ -113,7 +114,9 @@ def check_auth_config() -> None:
     try:
         ids = {int(uid.strip()) for uid in raw.split(",") if uid.strip()}
     except ValueError:
-        record(FAIL, "authorisation", f"ALLOWED_TELEGRAM_USER_IDS is not numeric: {raw!r}")
+        record(
+            FAIL, "authorisation", f"ALLOWED_TELEGRAM_USER_IDS is not numeric: {raw!r}"
+        )
         return
     record(OK, "authorisation", f"{len(ids)} allowed user id(s)")
 
@@ -163,7 +166,8 @@ def check_picnic_config(shell: dict[str, str], dotenv_path: str) -> bool:
     record(
         OK if valid_country else FAIL,
         "PICNIC_COUNTRY_CODE",
-        country if valid_country
+        country
+        if valid_country
         else f"{country!r} — must be one of {', '.join(sorted(PICNIC_COUNTRIES))}",
     )
     return ok and valid_country
@@ -174,12 +178,20 @@ def check_history_config() -> None:
     try:
         turns = int(raw)
     except ValueError:
-        record(FAIL, "MAX_HISTORY_TURNS", f"not an integer: {raw!r} (bot will crash at import)")
+        record(
+            FAIL,
+            "MAX_HISTORY_TURNS",
+            f"not an integer: {raw!r} (bot will crash at import)",
+        )
         return
     if turns <= 0:
         record(WARN, "MAX_HISTORY_TURNS", f"{turns} — effectively disables context")
     else:
-        record(OK, "MAX_HISTORY_TURNS", f"{turns} turns = {turns * 2} messages sent to the API")
+        record(
+            OK,
+            "MAX_HISTORY_TURNS",
+            f"{turns} turns = {turns * 2} messages sent to the API",
+        )
 
     persist = os.getenv("PERSIST_CONVERSATIONS", "true").strip().lower()
     on = persist not in ("false", "0", "no")
@@ -257,11 +269,17 @@ def load_llm_config():
         )
         return None
     if llm.MAX_TOKENS <= 0:
-        record(FAIL, "LLM_MAX_TOKENS", f"{llm.MAX_TOKENS} — every request would be rejected")
+        record(
+            FAIL,
+            "LLM_MAX_TOKENS",
+            f"{llm.MAX_TOKENS} — every request would be rejected",
+        )
     else:
         record(OK, "LLM_MAX_TOKENS", str(llm.MAX_TOKENS))
     allowed = llm.allowed_models()
-    record(OK, "LLM_MODEL", f"{llm.DEFAULT_MODEL} (default for chats without their own)")
+    record(
+        OK, "LLM_MODEL", f"{llm.DEFAULT_MODEL} (default for chats without their own)"
+    )
     if allowed:
         record(OK, "LLM_ALLOWED_MODELS", ", ".join(sorted(allowed)))
     return llm
@@ -313,7 +331,9 @@ async def _check_key(client, base: str, key: str) -> None:
             "openrouter.ai/settings/keys and export OPENROUTER_API_KEY",
         )
     elif r.status_code == 402:
-        record(FAIL, "openrouter api", "402 — key is valid but the account has no credits")
+        record(
+            FAIL, "openrouter api", "402 — key is valid but the account has no credits"
+        )
     elif r.is_error:
         record(FAIL, "openrouter api", f"HTTP {r.status_code} from {base}/key")
     else:
@@ -377,7 +397,11 @@ async def check_picnic_session(config_ok: bool) -> bool:
         record(OK, "picnic session", f"stored (len={len(token)})")
         return True
     if config_ok:
-        record(WARN, "picnic session", "none stored — the bot will log in with the password")
+        record(
+            WARN,
+            "picnic session",
+            "none stored — the bot will log in with the password",
+        )
         return True
     record(
         FAIL,
@@ -443,6 +467,7 @@ async def check_picnic(ready: bool = True) -> None:
 
 # ---------------------------------------------------------------------------
 
+
 async def main() -> int:
     offline = "--offline" in sys.argv
 
@@ -474,8 +499,10 @@ async def main() -> int:
         for _, check, detail in fails:
             print(f"  - {check}: {detail}")
         return 1
-    print(f"All checks passed{f' ({len(warns)} warning(s))' if warns else ''}. "
-          "Safe to run `uv run bot`.")
+    print(
+        f"All checks passed{f' ({len(warns)} warning(s))' if warns else ''}. "
+        "Safe to run `uv run bot`."
+    )
     return 0
 
 

@@ -35,8 +35,8 @@ load_dotenv()
 from . import access, api_log, history, llm  # noqa: E402
 from .db.engine import SchemaOutOfDateError, ensure_schema  # noqa: E402, F401
 from .picnic import auth as picnic_auth  # noqa: E402
-from .web import login as web_login  # noqa: E402
 from .picnic import client as picnic  # noqa: E402
+from .web import login as web_login  # noqa: E402
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -96,6 +96,7 @@ async def _get_mcp_tools() -> list[dict]:
     if _mcp_tools is not None:
         return _mcp_tools
     from .mcp_server import get_tool_schemas  # noqa: PLC0415
+
     _mcp_tools = get_tool_schemas()
     return _mcp_tools
 
@@ -103,6 +104,7 @@ async def _get_mcp_tools() -> list[dict]:
 async def _call_mcp_tool(name: str, input_data: dict):
     """Dispatch a tool call to the MCP server in-process."""
     from .mcp_server import call_tool  # noqa: PLC0415
+
     return await call_tool(name, input_data)
 
 
@@ -192,7 +194,9 @@ async def _run_turn(chat_id: int, user_text: str) -> str:
         if tool_uses:
             logger.warning(
                 "Discarding turn for chat %d: stop_reason=%r left a tool_use "
-                "unanswered", chat_id, response.stop_reason,
+                "unanswered",
+                chat_id,
+                response.stop_reason,
             )
             return (
                 "Sorry, I ran out of room mid-thought and didn't finish that. "
@@ -202,7 +206,8 @@ async def _run_turn(chat_id: int, user_text: str) -> str:
         if not response.content:
             logger.warning(
                 "Discarding empty response for chat %d (stop_reason=%r)",
-                chat_id, response.stop_reason,
+                chat_id,
+                response.stop_reason,
             )
             return "(no reply)"
 
@@ -214,6 +219,7 @@ async def _run_turn(chat_id: int, user_text: str) -> str:
 # ---------------------------------------------------------------------------
 # Command handlers
 # ---------------------------------------------------------------------------
+
 
 async def _reject_unauthorized(update: Update) -> None:
     await update.message.reply_text("Sorry, you're not authorised to use this bot.")
@@ -244,21 +250,33 @@ async def cmd_plan(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not _is_allowed(update.effective_user.id):
         await _reject_unauthorized(update)
         return
-    await _chat(update, context, "Let's plan meals for the week. What does the family feel like eating?")
+    await _chat(
+        update,
+        context,
+        "Let's plan meals for the week. What does the family feel like eating?",
+    )
 
 
 async def cmd_order(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not _is_allowed(update.effective_user.id):
         await _reject_unauthorized(update)
         return
-    await _chat(update, context, "I'd like to do some grocery shopping. Can you help me search for products and manage the cart?")
+    await _chat(
+        update,
+        context,
+        "I'd like to do some grocery shopping. Can you help me search for products and manage the cart?",
+    )
 
 
 async def cmd_forecast(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not _is_allowed(update.effective_user.id):
         await _reject_unauthorized(update)
         return
-    await _chat(update, context, "What groceries are we likely running low on based on our order history?")
+    await _chat(
+        update,
+        context,
+        "What groceries are we likely running low on based on our order history?",
+    )
 
 
 async def cmd_history(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -286,7 +304,7 @@ async def cmd_forget(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     # failing silently, so never report success without catching them first.
     try:
         removed = await history.clear_history(chat_id)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Could not clear history for chat %d", chat_id)
         await update.message.reply_text(
             "Sorry, I couldn't clear the history just now. Please try again."
@@ -317,7 +335,7 @@ async def cmd_report(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         return
     try:
         link = await web_login.create_login_link(user_id)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Could not create a report login link")
         await update.message.reply_text(
             "Sorry, I couldn't create a login link just now. Please try again."
@@ -354,7 +372,7 @@ async def cmd_privacy(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     enable = arg == "on"
     try:
         await history.set_persistence(chat_id, enable)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Could not change persistence for chat %d", chat_id)
         await update.message.reply_text(
             "Sorry, I couldn't change that setting just now. Please try again."
@@ -394,7 +412,9 @@ async def cmd_picnic_login(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         await _reject_unauthorized(update)
         return
     if os.getenv("PICNIC_MOCK", "").lower() == "true":
-        await update.message.reply_text("Picnic is mocked here; there is nothing to log in to.")
+        await update.message.reply_text(
+            "Picnic is mocked here; there is nothing to log in to."
+        )
         return
 
     from python_picnic_api2 import PicnicAuthError  # noqa: PLC0415
@@ -405,7 +425,9 @@ async def cmd_picnic_login(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     except ValueError:
         await update.message.reply_text("Usage: /picnic_login [sms|email]")
         return
-    except picnic.PicnicLoginRequired as exc:  # no credentials, or another login pending
+    except (
+        picnic.PicnicLoginRequired
+    ) as exc:  # no credentials, or another login pending
         await update.message.reply_text(str(exc))
         return
     except PicnicAuthError:
@@ -413,9 +435,11 @@ async def cmd_picnic_login(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             "Picnic rejected the username or password in the bot's configuration."
         )
         return
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Picnic login failed")
-        await update.message.reply_text("Sorry, I couldn't reach Picnic. Please try again.")
+        await update.message.reply_text(
+            "Sorry, I couldn't reach Picnic. Please try again."
+        )
         return
 
     if logged_in:
@@ -450,9 +474,11 @@ async def cmd_picnic_code(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     except picnic.PicnicLoginRequired as exc:  # nothing pending, or it expired
         await update.message.reply_text(str(exc))
         return
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Picnic 2FA verification failed")
-        await update.message.reply_text("Sorry, I couldn't reach Picnic. Please try again.")
+        await update.message.reply_text(
+            "Sorry, I couldn't reach Picnic. Please try again."
+        )
         return
     await update.message.reply_text("Logged in to Picnic. You're all set.")
 
@@ -473,7 +499,7 @@ async def _chat(
     try:
         async with _keep_typing(context.bot, chat_id):
             reply = await _run_llm(chat_id, message_text)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Error running the LLM for chat %d", chat_id)
         reply = "Sorry, something went wrong. Please try again."
 
@@ -491,7 +517,7 @@ TYPING_REFRESH_SECONDS = 4.0
 async def _send_typing(bot, chat_id: int) -> None:
     try:
         await bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
-    except Exception:  # noqa: BLE001 — cosmetic; never break the reply
+    except Exception:
         logger.debug("Could not send typing action to chat %d", chat_id, exc_info=True)
 
 
@@ -528,6 +554,7 @@ def _split_message(text: str, max_len: int = 4096) -> list[str]:
 # Entry point
 # ---------------------------------------------------------------------------
 
+
 async def _post_init(app: Application) -> None:
     """Ensure the database is usable before the bot starts handling messages.
 
@@ -542,7 +569,7 @@ async def _post_init(app: Application) -> None:
     logger.info(
         "Database initialised. Conversation persistence: %s",
         "on"
-        if history._persistence_enabled_globally()
+        if history.persistence_enabled_globally()
         else "off (PERSIST_CONVERSATIONS)",
     )
     logger.info("Default LLM model (via OpenRouter): %s", llm.DEFAULT_MODEL)
@@ -550,12 +577,7 @@ async def _post_init(app: Application) -> None:
 
 def main() -> None:
     token = os.environ["TELEGRAM_BOT_TOKEN"]
-    app = (
-        Application.builder()
-        .token(token)
-        .post_init(_post_init)
-        .build()
-    )
+    app = Application.builder().token(token).post_init(_post_init).build()
 
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CommandHandler("plan", cmd_plan))

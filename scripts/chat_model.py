@@ -60,7 +60,9 @@ async def _list() -> None:
         chats = await list_chat_models(session)
     print(f"Default model (LLM_MODEL): {llm.DEFAULT_MODEL}")
     allowed = llm.allowed_models()
-    print(f"Allowed models (LLM_ALLOWED_MODELS): {', '.join(sorted(allowed)) or 'any'}\n")
+    print(
+        f"Allowed models (LLM_ALLOWED_MODELS): {', '.join(sorted(allowed)) or 'any'}\n"
+    )
     if not chats:
         print("No chats yet.")
         return
@@ -74,7 +76,9 @@ async def main() -> int:
     sub.add_parser("list", help="show every chat and its model")
     p_set = sub.add_parser("set", help="pin a model for one chat")
     p_set.add_argument("chat_id", type=int)
-    p_set.add_argument("model", help="OpenRouter model id, e.g. anthropic/claude-sonnet-4.6")
+    p_set.add_argument(
+        "model", help="OpenRouter model id, e.g. anthropic/claude-sonnet-4.6"
+    )
     p_reset = sub.add_parser("reset", help="make a chat follow LLM_MODEL again")
     p_reset.add_argument("chat_id", type=int)
     args = parser.parse_args()
@@ -87,7 +91,9 @@ async def main() -> int:
         await _list()
         return 0
     try:
-        await llm.set_chat_model(args.chat_id, args.model if args.cmd == "set" else None)
+        await llm.set_chat_model(
+            args.chat_id, args.model if args.cmd == "set" else None
+        )
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 1

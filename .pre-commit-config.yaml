@@ -1,0 +1,23 @@
+# Install once per clone:  uv run pre-commit install
+#
+# On commit, ruff fixes what it can and formats the staged Python files.  If a
+# hook changes a file, the commit stops: review the change, `git add` it and
+# commit again.  CI (.github/workflows/test.yml) only checks, it never fixes.
+#
+# The hooks run the ruff that uv.lock pins (via `uv run`), so the version is
+# set in one place: the dev group in pyproject.toml.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check --fix
+        entry: uv run --frozen ruff check --fix --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+        require_serial: true

@@ -185,7 +185,9 @@ async def missing_columns() -> list[str]:
             if table.name not in existing:
                 continue
             live = {c["name"] for c in inspector.get_columns(table.name)}
-            missing += [f"{table.name}.{c.name}" for c in table.columns if c.name not in live]
+            missing += [
+                f"{table.name}.{c.name}" for c in table.columns if c.name not in live
+            ]
         return missing
 
     async with get_engine().connect() as conn:

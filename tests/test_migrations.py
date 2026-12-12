@@ -20,10 +20,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 
+from alembic import command
 from picnic_meal_planner.db.models import Base
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +32,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _alembic_config() -> Config:
     cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
@@ -102,6 +103,7 @@ def orm_db(tmp_path) -> Path:
 # Migration runs at all
 # ---------------------------------------------------------------------------
 
+
 class TestMigrationRuns:
     def test_upgrade_head_creates_database(self, migrated_db):
         assert migrated_db.exists()
@@ -143,6 +145,7 @@ class TestMigrationRuns:
 # ---------------------------------------------------------------------------
 # Migration vs. ORM models — drift detection
 # ---------------------------------------------------------------------------
+
 
 class TestMigrationMatchesModels:
     def test_same_tables(self, migrated_db, orm_db):
@@ -188,6 +191,7 @@ class TestMigrationMatchesModels:
 # The migrated schema actually works with the app's queries
 # ---------------------------------------------------------------------------
 
+
 class TestMigratedSchemaIsUsable:
     def test_seeded_history_round_trips_on_migrated_schema(self, migrated_db):
         """Run the real seeder + a forecast against an Alembic-built database.
@@ -226,14 +230,18 @@ class TestMigratedSchemaIsUsable:
 # 0003: per-chat model on an existing, populated database
 # ---------------------------------------------------------------------------
 
+
 class TestChatModelMigration:
     def _rows(self, db_file: Path):
         engine = create_engine(f"sqlite:///{db_file}")
         try:
             with engine.connect() as conn:
-                return [dict(r._mapping) for r in conn.exec_driver_sql(
-                    "SELECT * FROM chat_settings ORDER BY chat_id"
-                )]
+                return [
+                    dict(r._mapping)
+                    for r in conn.exec_driver_sql(
+                        "SELECT * FROM chat_settings ORDER BY chat_id"
+                    )
+                ]
         finally:
             engine.dispose()
 
@@ -274,6 +282,7 @@ class TestChatModelMigration:
 # 0008: category ids replace the product's category name
 # ---------------------------------------------------------------------------
 
+
 class TestCategoryMigration:
     def _sql(self, db_file: Path, *statements: str) -> list[dict]:
         engine = create_engine(f"sqlite:///{db_file}")
@@ -304,7 +313,10 @@ class TestCategoryMigration:
         db_file = self._seed_at_0007(tmp_path, monkeypatch)
         command.upgrade(_alembic_config(), "head")
         rows = self._sql(db_file, "SELECT * FROM products ORDER BY id")
-        assert [(r["id"], r["category_id"]) for r in rows] == [("p_a", None), ("p_b", None)]
+        assert [(r["id"], r["category_id"]) for r in rows] == [
+            ("p_a", None),
+            ("p_b", None),
+        ]
         assert "category" not in rows[0]
         assert self._sql(db_file, "SELECT product_id, quantity FROM order_items") == [
             {"product_id": "p_a", "quantity": 2},
@@ -320,14 +332,23 @@ class TestCategoryMigration:
         )
         command.downgrade(_alembic_config(), "0007")
         rows = self._sql(db_file, "SELECT id, category FROM products ORDER BY id")
-        assert rows == [{"id": "p_a", "category": "Milch"}, {"id": "p_b", "category": None}]
-        tables = {r["name"] for r in self._sql(db_file, "SELECT name FROM sqlite_master WHERE type='table'")}
+        assert rows == [
+            {"id": "p_a", "category": "Milch"},
+            {"id": "p_b", "category": None},
+        ]
+        tables = {
+            r["name"]
+            for r in self._sql(
+                db_file, "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
         assert "categories" not in tables
 
 
 # ---------------------------------------------------------------------------
 # 0009: names of the L1 and L2 categories
 # ---------------------------------------------------------------------------
+
 
 class TestCategoryParentsMigration:
     def _sql(self, db_file: Path, *statements: str) -> list[dict]:
@@ -358,14 +379,25 @@ class TestCategoryParentsMigration:
         rows = self._sql(db_file, "SELECT id, l1_id FROM categories ORDER BY id")
         # 40 has no sibling that knows its L1, and 52's siblings disagree.
         assert rows == [
-            {"id": 30, "l1_id": 1}, {"id": 31, "l1_id": 1}, {"id": 40, "l1_id": None},
-            {"id": 50, "l1_id": 1}, {"id": 51, "l1_id": 5}, {"id": 52, "l1_id": None},
+            {"id": 30, "l1_id": 1},
+            {"id": 31, "l1_id": 1},
+            {"id": 40, "l1_id": None},
+            {"id": 50, "l1_id": 1},
+            {"id": 51, "l1_id": 5},
+            {"id": 52, "l1_id": None},
         ]
 
         command.downgrade(_alembic_config(), "0008")
-        tables = {r["name"] for r in self._sql(db_file, "SELECT name FROM sqlite_master WHERE type='table'")}
+        tables = {
+            r["name"]
+            for r in self._sql(
+                db_file, "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
         assert "category_parents" not in tables
-        assert self._sql(db_file, "SELECT l1_id FROM categories WHERE id = 31") == [{"l1_id": 1}]
+        assert self._sql(db_file, "SELECT l1_id FROM categories WHERE id = 31") == [
+            {"l1_id": 1}
+        ]
 
 
 class TestCategoryCheckedAtMigration:
@@ -375,15 +407,22 @@ class TestCategoryCheckedAtMigration:
         command.upgrade(_alembic_config(), "0009")
         sql = TestCategoryParentsMigration._sql
         sql(
-            None, db_file,
+            None,
+            db_file,
             "INSERT INTO categories (id, l2_id, l1_id, name) VALUES (30, 20, 1, 'Pils')",
             "INSERT INTO category_parents (level, id, name) VALUES (1, 1, 'Getraenke')",
         )
 
         command.upgrade(_alembic_config(), "0010")
-        assert sql(None, db_file, "SELECT checked_at FROM categories") == [{"checked_at": None}]
-        sql(None, db_file, "INSERT INTO category_parents (level, id, name, checked_at) "
-                           "VALUES (2, 20, NULL, '2026-11-11')")
+        assert sql(None, db_file, "SELECT checked_at FROM categories") == [
+            {"checked_at": None}
+        ]
+        sql(
+            None,
+            db_file,
+            "INSERT INTO category_parents (level, id, name, checked_at) "
+            "VALUES (2, 20, NULL, '2026-11-11')",
+        )
 
         command.downgrade(_alembic_config(), "0009")
         assert sql(None, db_file, "SELECT level, id, name FROM category_parents") == [
@@ -397,6 +436,7 @@ class TestCategoryCheckedAtMigration:
 # 0011: login links of the reporting UI
 # ---------------------------------------------------------------------------
 
+
 def test_login_tokens_migration_round_trip(tmp_path, monkeypatch):
     db_file = tmp_path / "old.db"
     monkeypatch.setenv("DB_PATH", str(db_file))
@@ -404,9 +444,15 @@ def test_login_tokens_migration_round_trip(tmp_path, monkeypatch):
     tables = "SELECT name FROM sqlite_master WHERE name = 'web_login_tokens'"
 
     command.upgrade(_alembic_config(), "0011")
-    sql(None, db_file, "INSERT INTO web_login_tokens (token_hash, user_id, expires_at) "
-                       "VALUES ('h', 1, '2026-11-11')")
-    assert sql(None, db_file, "SELECT used_at FROM web_login_tokens") == [{"used_at": None}]
+    sql(
+        None,
+        db_file,
+        "INSERT INTO web_login_tokens (token_hash, user_id, expires_at) "
+        "VALUES ('h', 1, '2026-11-11')",
+    )
+    assert sql(None, db_file, "SELECT used_at FROM web_login_tokens") == [
+        {"used_at": None}
+    ]
 
     command.downgrade(_alembic_config(), "0010")
     assert sql(None, db_file, tables) == []
@@ -418,4 +464,7 @@ def test_schema_revision_is_the_alembic_head():
 
     from picnic_meal_planner.db.engine import SCHEMA_REVISION
 
-    assert ScriptDirectory.from_config(_alembic_config()).get_current_head() == SCHEMA_REVISION
+    assert (
+        ScriptDirectory.from_config(_alembic_config()).get_current_head()
+        == SCHEMA_REVISION
+    )

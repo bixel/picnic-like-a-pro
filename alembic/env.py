@@ -13,6 +13,10 @@ from __future__ import annotations
 
 import asyncio
 import os
+
+# Make sure the src package is importable when Alembic is run from the
+# project root (e.g. ``uv run alembic upgrade head``).
+import sys
 from logging.config import fileConfig
 
 from sqlalchemy import pool
@@ -20,12 +24,9 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 
-# Make sure the src package is importable when Alembic is run from the
-# project root (e.g. ``uv run alembic upgrade head``).
-import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from picnic_meal_planner.db.models import Base  # noqa: E402
+from picnic_meal_planner.db.models import Base
 
 # ---------------------------------------------------------------------------
 # Alembic Config object (provides .ini file values)
@@ -45,6 +46,7 @@ target_metadata = Base.metadata
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _get_url() -> str:
     db_path = os.getenv("DB_PATH", "data/picnic.db")
     return f"sqlite+aiosqlite:///{db_path}"
@@ -53,6 +55,7 @@ def _get_url() -> str:
 # ---------------------------------------------------------------------------
 # Offline mode (no live DB connection; generates raw SQL)
 # ---------------------------------------------------------------------------
+
 
 def run_migrations_offline() -> None:
     context.configure(
@@ -69,6 +72,7 @@ def run_migrations_offline() -> None:
 # ---------------------------------------------------------------------------
 # Online mode (connects to the DB and runs migrations)
 # ---------------------------------------------------------------------------
+
 
 def _do_run_migrations(connection) -> None:
     context.configure(

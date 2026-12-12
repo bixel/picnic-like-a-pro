@@ -21,10 +21,10 @@ from picnic_meal_planner.db import engine as engine_mod
 from picnic_meal_planner.db.models import Order, OrderItem, Product
 from picnic_meal_planner.db.queries import get_db
 
-
 # ---------------------------------------------------------------------------
 # URL construction
 # ---------------------------------------------------------------------------
+
 
 class TestDbUrl:
     def test_uses_aiosqlite_driver(self, monkeypatch):
@@ -45,6 +45,7 @@ class TestDbUrl:
 # ---------------------------------------------------------------------------
 # Engine / session factory singletons
 # ---------------------------------------------------------------------------
+
 
 class TestEngineSingleton:
     def test_get_engine_is_memoised(self, db_path):
@@ -75,13 +76,16 @@ class TestEngineSingleton:
 # init_db
 # ---------------------------------------------------------------------------
 
+
 class TestInitDb:
     async def test_creates_all_four_tables(self, db_path):
         from sqlalchemy import inspect
 
         async with engine_mod.get_engine().connect() as conn:
             tables = await conn.run_sync(lambda c: inspect(c).get_table_names())
-        assert {"products", "orders", "order_items", "import_checkpoints"} <= set(tables)
+        assert {"products", "orders", "order_items", "import_checkpoints"} <= set(
+            tables
+        )
 
     async def test_is_idempotent(self, db_path):
         """Running init_db() twice must not raise or destroy existing data."""
@@ -98,6 +102,7 @@ class TestInitDb:
 # ---------------------------------------------------------------------------
 # Foreign key enforcement (SQLite needs the PRAGMA to be set per connection)
 # ---------------------------------------------------------------------------
+
 
 class TestForeignKeyEnforcement:
     async def test_pragma_is_enabled_on_connection(self, db_path):
@@ -141,6 +146,7 @@ class TestForeignKeyEnforcement:
 # Cascade delete
 # ---------------------------------------------------------------------------
 
+
 class TestCascadeDelete:
     async def test_deleting_order_removes_its_items(self, db_path):
         async with get_db() as session:
@@ -155,7 +161,9 @@ class TestCascadeDelete:
             await session.delete(order)
             await session.commit()
 
-            assert await session.scalar(select(func.count()).select_from(OrderItem)) == 0
+            assert (
+                await session.scalar(select(func.count()).select_from(OrderItem)) == 0
+            )
 
     async def test_deleting_order_leaves_products_intact(self, db_path):
         async with get_db() as session:
@@ -175,13 +183,20 @@ class TestCascadeDelete:
 # Package re-exports
 # ---------------------------------------------------------------------------
 
+
 class TestPackageExports:
     def test_db_package_exports_public_names(self):
         import picnic_meal_planner.db as db_pkg
 
         for name in (
-            "Base", "Product", "Order", "OrderItem", "ImportCheckpoint",
-            "get_db", "get_engine", "init_db",
+            "Base",
+            "Product",
+            "Order",
+            "OrderItem",
+            "ImportCheckpoint",
+            "get_db",
+            "get_engine",
+            "init_db",
         ):
             assert hasattr(db_pkg, name), f"db package should export {name}"
 
@@ -213,17 +228,22 @@ class TestPendingMigration:
     async def test_none_without_alembic(self, db_path):
         assert await engine_mod.pending_migration() is None
 
-    @pytest.mark.parametrize("stored,expected", [
-        ("0003", "0003"),
-        (engine_mod.SCHEMA_REVISION, None),
-        ("9999", None),  # a newer DB under a rolled-back image
-    ])
+    @pytest.mark.parametrize(
+        "stored,expected",
+        [
+            ("0003", "0003"),
+            (engine_mod.SCHEMA_REVISION, None),
+            ("9999", None),  # a newer DB under a rolled-back image
+        ],
+    )
     async def test_compares_the_stored_revision(self, db_path, stored, expected):
         async with engine_mod.get_engine().begin() as conn:
             await conn.exec_driver_sql(
                 "CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)"
             )
-            await conn.exec_driver_sql(f"INSERT INTO alembic_version VALUES ('{stored}')")
+            await conn.exec_driver_sql(
+                f"INSERT INTO alembic_version VALUES ('{stored}')"
+            )
         assert await engine_mod.pending_migration() == expected
 
     async def test_empty_version_table_is_pending(self, db_path):

@@ -8,6 +8,8 @@ code is verified against the same instance that requested it.
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import pytest
 from python_picnic_api2 import Picnic2FAError, Picnic2FARequired, PicnicAuthError
 
@@ -22,9 +24,9 @@ class _Session:
 
 
 class FakePicnicAPI:
-    instances: list[FakePicnicAPI] = []
+    instances: ClassVar[list[FakePicnicAPI]] = []
     needs_2fa = False
-    valid_tokens: set[str] = set()
+    valid_tokens: ClassVar[set[str]] = set()
     rotate_to: str | None = None
 
     def __init__(self, country_code="NL", auth_token=None):
@@ -347,7 +349,9 @@ class TestTelegramCommands:
         await self._reply(bot.cmd_picnic_login, user_id=1)
         reply = await self._reply(bot.cmd_picnic_login, user_id=2)
         assert "waiting for the code" in reply and "/picnic_code" in reply
-        assert "Logged in" in await self._reply(bot.cmd_picnic_code, "123456", user_id=1)
+        assert "Logged in" in await self._reply(
+            bot.cmd_picnic_code, "123456", user_id=1
+        )
 
     async def test_no_code_needed(self):
         from picnic_meal_planner import bot
@@ -394,7 +398,9 @@ class TestTelegramCommands:
 
         monkeypatch.setenv("PICNIC_LOGIN_USER_IDS", "1")
         assert "not authorised" in await self._reply(bot.cmd_picnic_login, user_id=2)
-        assert "not authorised" in await self._reply(bot.cmd_picnic_code, "1", user_id=2)
+        assert "not authorised" in await self._reply(
+            bot.cmd_picnic_code, "1", user_id=2
+        )
         assert "Logged in" in await self._reply(bot.cmd_picnic_login, user_id=1)
 
     async def test_mock_mode_has_nothing_to_log_in_to(self, monkeypatch):
@@ -427,7 +433,11 @@ class TestLoginScript:
         codes = iter(["000000", "123456"])
         assert await script._login("EMAIL", read_code=lambda _: next(codes)) == 0
         out = capsys.readouterr().out
-        assert "by email" in out and "2 attempt(s) left" in out and "Logged in as Kim" in out
+        assert (
+            "by email" in out
+            and "2 attempt(s) left" in out
+            and "Logged in as Kim" in out
+        )
         assert await _stored_token() == "2fa-token"
 
     async def test_gives_up_after_three_wrong_codes(self, script):
@@ -449,7 +459,9 @@ class TestLoginScript:
         assert await _stored_token() is None
         assert "removed" in capsys.readouterr().out
 
-    async def test_refuses_an_unmigrated_database(self, script, tmp_path, monkeypatch, capsys):
+    async def test_refuses_an_unmigrated_database(
+        self, script, tmp_path, monkeypatch, capsys
+    ):
         monkeypatch.setenv("DB_PATH", str(tmp_path / "missing.db"))
         assert await script.main(["--status"]) == 1
         assert "alembic upgrade head" in capsys.readouterr().err
@@ -508,7 +520,6 @@ class TestPreflight:
         status, detail = self._api_result(preflight)
         assert status == preflight.FAIL and "expired" in detail
 
-
     @staticmethod
     def _statuses(preflight):
         return {(check, status) for status, check, _ in preflight._results}
@@ -529,7 +540,9 @@ class TestPreflight:
 
     async def test_no_session_and_no_password_fails(self, preflight, monkeypatch):
         monkeypatch.delenv("PICNIC_PASSWORD")
-        ready = await preflight.check_picnic_session(preflight.check_picnic_config({}, ""))
+        ready = await preflight.check_picnic_session(
+            preflight.check_picnic_config({}, "")
+        )
         assert ready is False
         assert ("picnic session", preflight.FAIL) in self._statuses(preflight)
         await preflight.check_picnic(ready)

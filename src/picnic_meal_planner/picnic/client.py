@@ -45,10 +45,15 @@ class PicnicRateLimited(RuntimeError):
         self.retry_after = retry_after
         wait = f"; retry after {retry_after:.0f} s" if retry_after is not None else ""
         reason = "rate limited" if status == 429 else "blocked"
-        super().__init__(f"Picnic {reason} the request (HTTP {status}{wait}). Try again later.")
+        super().__init__(
+            f"Picnic {reason} the request (HTTP {status}{wait}). Try again later."
+        )
 
 
-__all__ = ["PicnicLoginPending", "PicnicLoginRequired"]  # re-exported for callers of this module
+__all__ = [
+    "PicnicLoginPending",
+    "PicnicLoginRequired",
+]  # re-exported for callers of this module
 
 logger = logging.getLogger(__name__)
 
@@ -78,9 +83,13 @@ async def with_backoff[T](func: Callable[..., Awaitable[T]], *args) -> T:
             wait = exc.retry_after if exc.retry_after is not None else base * 2**attempt
             if attempt == retries or wait > MAX_BACKOFF_SECONDS:
                 raise
-            print(f"  {exc} Waiting {wait:.0f} s (retry {attempt + 1}/{retries})...", flush=True)
+            print(
+                f"  {exc} Waiting {wait:.0f} s (retry {attempt + 1}/{retries})...",
+                flush=True,
+            )
             await _sleep(wait)
     raise AssertionError("unreachable")
+
 
 _client = None  # PicnicAPI | MockPicnicAPI | None
 _saved_token: str | None = None  # last token written to / read from the DB
@@ -111,6 +120,7 @@ async def get_client():
             return _client
         if _mocked():
             from .mock_client import get_mock_client  # noqa: PLC0415
+
             _client = get_mock_client()
             return _client
 
@@ -202,7 +212,9 @@ def rate_limit_of(captures) -> PicnicRateLimited | None:
     if not answered:
         return None
     last = answered[-1]
-    if last.status_code == 429 or (last.status_code == 403 and not _is_json(last.response_body)):
+    if last.status_code == 429 or (
+        last.status_code == 403 and not _is_json(last.response_body)
+    ):
         return PicnicRateLimited(last.status_code, _retry_after(last.response_headers))
     return None
 
@@ -258,9 +270,7 @@ async def _call(method: str, *args, **kwargs) -> Any:
             target=_log_target(method, args),
             request_body=api_log.call_body(*args, **kwargs),
         ) as session:
-            session.response_body = await _run(
-                getattr(client, method), *args, **kwargs
-            )
+            session.response_body = await _run(getattr(client, method), *args, **kwargs)
             result = session.response_body
             # The library returns a JSON 429 body as if it were the answer.
             limited = rate_limit_of(session.captures)
@@ -280,7 +290,7 @@ async def _call(method: str, *args, **kwargs) -> Any:
         logger.warning("Picnic rejected the session token; a new login is needed")
         try:
             await auth.clear_token(only_if=failed)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning("Could not clear the rejected Picnic token", exc_info=True)
         _client, _saved_token = None, None
         raise PicnicLoginRequired(
@@ -297,6 +307,7 @@ async def _call(method: str, *args, **kwargs) -> Any:
 # ---------------------------------------------------------------------------
 # Login (see auth.py) — shared by /picnic_login and scripts/picnic_login.py
 # ---------------------------------------------------------------------------
+
 
 async def start_login(channel: str = "SMS", *, owner: Any = None) -> bool:
     """Log in with the password; ``True`` if done, ``False`` if a code was sent.
@@ -345,6 +356,7 @@ def _plain(value: Any) -> Any:
 # ---------------------------------------------------------------------------
 # Product search & catalog
 # ---------------------------------------------------------------------------
+
 
 async def search_products(query: str, limit: int = 10) -> list[dict]:
     raw = await _call("search", query)
@@ -398,7 +410,7 @@ def l3_names_on_page(page) -> dict[int, str]:
 
     names: dict[int, str] = {}
     for node in pml.find_all(page, id_prefix=_L3_HEADER_PREFIX):
-        suffix = node["id"][len(_L3_HEADER_PREFIX):]
+        suffix = node["id"][len(_L3_HEADER_PREFIX) :]
         label = pml.accessibility_label(node)
         if suffix.isdigit() and label:
             names[int(suffix)] = label
@@ -420,7 +432,7 @@ def l1_names_on_page(page) -> tuple[str | None, dict[int, str]]:
     title = header.get("title") if isinstance(header, dict) else None
     names: dict[int, str] = {}
     for node in pml.find_all(page, id_prefix=_L2_ITEM_PREFIX):
-        suffix = node["id"][len(_L2_ITEM_PREFIX):]
+        suffix = node["id"][len(_L2_ITEM_PREFIX) :]
         label = pml.accessibility_label(node)
         if suffix.isdigit() and label:
             names[int(suffix)] = label
@@ -475,19 +487,24 @@ async def get_l3_names(l2_id: int, l3_id: int) -> dict[int, str]:
     whatever the page lists, which may or may not include it.  Login errors
     propagate.
     """
-    page = await _call("_get", L2_PAGE_PATH.format(l2_id=l2_id, l3_id=l3_id), add_picnic_headers=True)
+    page = await _call(
+        "_get", L2_PAGE_PATH.format(l2_id=l2_id, l3_id=l3_id), add_picnic_headers=True
+    )
     return l3_names_on_page(page)
 
 
 async def get_l1_names(l1_id: int) -> tuple[str | None, dict[int, str]]:
     """``(l1_name, {l2_id: name})`` for an L1 category, in one request."""
-    page = await _call("_get", L1_PAGE_PATH.format(l1_id=l1_id), add_picnic_headers=True)
+    page = await _call(
+        "_get", L1_PAGE_PATH.format(l1_id=l1_id), add_picnic_headers=True
+    )
     return l1_names_on_page(page)
 
 
 # ---------------------------------------------------------------------------
 # Cart
 # ---------------------------------------------------------------------------
+
 
 async def get_cart() -> dict:
     return _plain(await _call("get_cart"))
@@ -514,6 +531,7 @@ async def clear_cart() -> dict:
 # Delivery slots
 # ---------------------------------------------------------------------------
 
+
 async def get_delivery_slots() -> list[dict]:
     raw = _plain(await _call("get_delivery_slots"))
     if isinstance(raw, dict):
@@ -524,6 +542,7 @@ async def get_delivery_slots() -> list[dict]:
 # ---------------------------------------------------------------------------
 # Order history (from Picnic directly, not local DB)
 # ---------------------------------------------------------------------------
+
 
 async def get_deliveries() -> list[dict]:
     """Return full list of past deliveries (summary only)."""
@@ -543,6 +562,7 @@ async def get_user() -> dict:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _normalise_product(raw: dict) -> dict:
     """Map a raw Picnic API product dict to our internal schema.
@@ -683,7 +703,7 @@ def delivery_line_items(detail: dict) -> list[dict]:
         for line in order.get("items") or []:
             nested = line.get("items")
             entries: list[tuple[dict, dict, str, int]] = []
-            for entry in (nested if isinstance(nested, list) else [line]):
+            for entry in nested if isinstance(nested, list) else [line]:
                 article = entry.get("product") or entry
                 product_id = article.get("id") or article.get("article_id")
                 if not product_id:
@@ -719,18 +739,23 @@ def delivery_line_items(detail: dict) -> list[dict]:
                     for entry, article, _, _ in entries
                 ]
 
-            for (_, article, product_id, quantity), unit_price in zip(entries, unit_prices):
+            for (_, article, product_id, quantity), unit_price in zip(
+                entries, unit_prices
+            ):
                 image_ids = article.get("image_ids") or []
-                result.append({
-                    "product": {
-                        "id": product_id,
-                        "name": article.get("name", ""),
-                        "unit_quantity": article.get("unit_quantity"),
-                        "image_id": article.get("image_id") or (image_ids[0] if image_ids else None),
-                    },
-                    "quantity": quantity,
-                    "unit_price": unit_price,
-                })
+                result.append(
+                    {
+                        "product": {
+                            "id": product_id,
+                            "name": article.get("name", ""),
+                            "unit_quantity": article.get("unit_quantity"),
+                            "image_id": article.get("image_id")
+                            or (image_ids[0] if image_ids else None),
+                        },
+                        "quantity": quantity,
+                        "unit_price": unit_price,
+                    }
+                )
     return result
 
 
@@ -764,7 +789,11 @@ def delivery_summary_fields(detail: dict) -> dict:
         ]
         total_price = sum(totals) if totals else None
 
-    return {"ordered_at": ordered_at, "delivered_at": delivered_at, "total_price": total_price}
+    return {
+        "ordered_at": ordered_at,
+        "delivered_at": delivered_at,
+        "total_price": total_price,
+    }
 
 
 def delivery_unusable_reason(detail: dict) -> str | None:
