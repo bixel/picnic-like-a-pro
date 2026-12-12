@@ -75,12 +75,12 @@ async def upsert_product(session: AsyncSession, product: dict) -> None:
     explicit ``"unit_price": None`` still clears it.
     """
     insert = sqlite_insert(Product)
-    updates = dict(
-        name=product.get("name", ""),
-        unit_quantity=product.get("unit_quantity"),
-        image_id=product.get("image_id"),
-        last_seen_at=_now(),
-    )
+    updates = {
+        "name": product.get("name", ""),
+        "unit_quantity": product.get("unit_quantity"),
+        "image_id": product.get("image_id"),
+        "last_seen_at": _now(),
+    }
     if "unit_price" in product:
         updates["unit_price"] = product.get("unit_price")
     stmt = (
@@ -933,7 +933,7 @@ async def set_chat_persist_history(
         .values(chat_id=chat_id, persist_history=int(enabled), updated_at=_now())
         .on_conflict_do_update(
             index_elements=["chat_id"],
-            set_=dict(persist_history=int(enabled), updated_at=_now()),
+            set_={"persist_history": int(enabled), "updated_at": _now()},
         )
     )
     await session.execute(stmt)
@@ -952,7 +952,7 @@ async def upsert_chat_model(
         .values(chat_id=chat_id, model=model, updated_at=_now())
         .on_conflict_do_update(
             index_elements=["chat_id"],
-            set_=dict(model=model, updated_at=_now()),
+            set_={"model": model, "updated_at": _now()},
         )
     )
     await session.execute(stmt)
@@ -992,7 +992,7 @@ async def set_picnic_token(session: AsyncSession, token: str) -> None:
         .values(id=_PICNIC_AUTH_ID, auth_token=token, updated_at=_now())
         .on_conflict_do_update(
             index_elements=["id"],
-            set_=dict(auth_token=token, updated_at=_now()),
+            set_={"auth_token": token, "updated_at": _now()},
         )
     )
     await session.execute(stmt)

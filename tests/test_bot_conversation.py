@@ -24,7 +24,7 @@ def _TextBlock(text: str) -> dict:
     return {"type": "text", "text": text}
 
 
-def _ToolUseBlock(name: str, input_data: dict, id: str = "tu_1") -> dict:
+def _ToolUseBlock(name: str, input_data: dict, id: str = "tu_1") -> dict:  # noqa: A002
     return {"type": "tool_use", "id": id, "name": name, "input": input_data}
 
 

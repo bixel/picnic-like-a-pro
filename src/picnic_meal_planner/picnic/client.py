@@ -280,7 +280,7 @@ async def _call(method: str, *args, **kwargs) -> Any:
         logger.warning("Picnic rejected the session token; a new login is needed")
         try:
             await auth.clear_token(only_if=failed)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.warning("Could not clear the rejected Picnic token", exc_info=True)
         _client, _saved_token = None, None
         raise PicnicLoginRequired(

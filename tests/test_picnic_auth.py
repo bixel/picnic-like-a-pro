@@ -8,6 +8,8 @@ code is verified against the same instance that requested it.
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import pytest
 from python_picnic_api2 import Picnic2FAError, Picnic2FARequired, PicnicAuthError
 
@@ -22,9 +24,9 @@ class _Session:
 
 
 class FakePicnicAPI:
-    instances: list[FakePicnicAPI] = []
+    instances: ClassVar[list[FakePicnicAPI]] = []
     needs_2fa = False
-    valid_tokens: set[str] = set()
+    valid_tokens: ClassVar[set[str]] = set()
     rotate_to: str | None = None
 
     def __init__(self, country_code="NL", auth_token=None):

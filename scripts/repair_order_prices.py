@@ -38,10 +38,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from picnic_meal_planner import api_log
-from picnic_meal_planner.db import queries as db
-from picnic_meal_planner.db.engine import SchemaOutOfDateError, ensure_schema
-from picnic_meal_planner.picnic import client as picnic
+# Imported after load_dotenv(): these modules read configuration at import time.
+from picnic_meal_planner import api_log  # noqa: E402
+from picnic_meal_planner.db import queries as db  # noqa: E402
+from picnic_meal_planner.db.engine import (  # noqa: E402
+    SchemaOutOfDateError,
+    ensure_schema,
+)
+from picnic_meal_planner.picnic import client as picnic  # noqa: E402
 
 # Shared with import_history.py, defined next to PicnicRateLimited.
 _STOP_ERRORS = picnic.STOP_ERRORS

@@ -52,7 +52,7 @@ MAX_HISTORY_TURNS = int(os.getenv("MAX_HISTORY_TURNS", "20"))
 MAX_HISTORY_MESSAGES = MAX_HISTORY_TURNS * 2
 
 
-def _persistence_enabled_globally() -> bool:
+def persistence_enabled_globally() -> bool:
     """Global kill-switch: PERSIST_CONVERSATIONS=false disables all storage."""
     return os.getenv("PERSIST_CONVERSATIONS", "true").strip().lower() not in (
         "false",
@@ -155,7 +155,7 @@ def _reset_caches() -> None:
 
 async def is_persistence_enabled(chat_id: int) -> bool:
     """True when both the global kill-switch and this chat's flag allow storage."""
-    if not _persistence_enabled_globally():
+    if not persistence_enabled_globally():
         return False
     if chat_id in _persist_flags:
         return _persist_flags[chat_id]
@@ -166,7 +166,7 @@ async def is_persistence_enabled(chat_id: int) -> bool:
             settings = await get_chat_settings(session, chat_id)
         if settings is not None:
             enabled = bool(settings["persist_history"])
-    except Exception:  # noqa: BLE001 — never let a DB fault break a chat
+    except Exception:
         logger.exception("Could not read chat settings for chat %d", chat_id)
         return False  # fail closed: don't store when we can't confirm consent
 
@@ -217,7 +217,7 @@ async def get_context(chat_id: int) -> list[dict]:
             # Belt and braces: repairs a head left ragged by a skipped corrupt
             # row, which turn-aware loading alone does not cover.
             messages = trim_history(stored, MAX_HISTORY_MESSAGES)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("Could not load history for chat %d", chat_id)
             messages = []
 

@@ -30,9 +30,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from python_picnic_api2.models import Article, pml
+# Imported after load_dotenv(): the client reads configuration at import time.
+from python_picnic_api2.models import Article, pml  # noqa: E402
 
-from picnic_meal_planner.picnic import client as picnic
+from picnic_meal_planner.picnic import client as picnic  # noqa: E402
 
 PAGES = {
     "product": "/pages/product-details-page-root?id={product_id}&show_category_action=true",
@@ -61,7 +62,7 @@ def outline(page) -> list[str]:
 
 async def fetch(path: str):
     try:
-        return await picnic._call("_get", path, add_picnic_headers=True)
+        return await picnic._call("_get", path, add_picnic_headers=True)  # noqa: SLF001 — debug tool
     except (picnic.PicnicLoginRequired, picnic.PicnicLoginPending):
         raise
     except Exception as exc:  # noqa: BLE001 — a diagnostic: report and go on

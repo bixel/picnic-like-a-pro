@@ -286,7 +286,7 @@ async def cmd_forget(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     # failing silently, so never report success without catching them first.
     try:
         removed = await history.clear_history(chat_id)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Could not clear history for chat %d", chat_id)
         await update.message.reply_text(
             "Sorry, I couldn't clear the history just now. Please try again."
@@ -317,7 +317,7 @@ async def cmd_report(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         return
     try:
         link = await web_login.create_login_link(user_id)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Could not create a report login link")
         await update.message.reply_text(
             "Sorry, I couldn't create a login link just now. Please try again."
@@ -354,7 +354,7 @@ async def cmd_privacy(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     enable = arg == "on"
     try:
         await history.set_persistence(chat_id, enable)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Could not change persistence for chat %d", chat_id)
         await update.message.reply_text(
             "Sorry, I couldn't change that setting just now. Please try again."
@@ -413,7 +413,7 @@ async def cmd_picnic_login(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             "Picnic rejected the username or password in the bot's configuration."
         )
         return
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Picnic login failed")
         await update.message.reply_text("Sorry, I couldn't reach Picnic. Please try again.")
         return
@@ -450,7 +450,7 @@ async def cmd_picnic_code(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     except picnic.PicnicLoginRequired as exc:  # nothing pending, or it expired
         await update.message.reply_text(str(exc))
         return
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Picnic 2FA verification failed")
         await update.message.reply_text("Sorry, I couldn't reach Picnic. Please try again.")
         return
@@ -473,7 +473,7 @@ async def _chat(
     try:
         async with _keep_typing(context.bot, chat_id):
             reply = await _run_llm(chat_id, message_text)
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Error running the LLM for chat %d", chat_id)
         reply = "Sorry, something went wrong. Please try again."
 
@@ -491,7 +491,7 @@ TYPING_REFRESH_SECONDS = 4.0
 async def _send_typing(bot, chat_id: int) -> None:
     try:
         await bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
-    except Exception:  # noqa: BLE001 — cosmetic; never break the reply
+    except Exception:
         logger.debug("Could not send typing action to chat %d", chat_id, exc_info=True)
 
 
@@ -542,7 +542,7 @@ async def _post_init(app: Application) -> None:
     logger.info(
         "Database initialised. Conversation persistence: %s",
         "on"
-        if history._persistence_enabled_globally()
+        if history.persistence_enabled_globally()
         else "off (PERSIST_CONVERSATIONS)",
     )
     logger.info("Default LLM model (via OpenRouter): %s", llm.DEFAULT_MODEL)

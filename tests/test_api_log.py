@@ -11,6 +11,7 @@ import json
 import logging
 import time
 from datetime import UTC, datetime
+from typing import ClassVar
 
 import pytest
 import requests
@@ -326,7 +327,7 @@ class TestCaptureHttpRequests:
 class _Prepared:
     method = "POST"
     url = "https://storefront.example/api/15/user/login?x=1"
-    headers = {
+    headers: ClassVar[dict[str, str]] = {
         "x-picnic-auth": "old-token",
         "User-Agent": "okhttp/4.9.0",
         "Content-Type": "application/json",
@@ -336,7 +337,7 @@ class _Prepared:
 
 class _Response:
     status_code = 200
-    headers = {
+    headers: ClassVar[dict[str, str]] = {
         "content-type": "application/json",
         "x-picnic-auth": "new-token",
     }
@@ -345,7 +346,7 @@ class _Response:
 
 
 class _Session:
-    headers = {"User-Agent": "okhttp/4.9.0", "x-picnic-auth": "old-token"}
+    headers: ClassVar[dict[str, str]] = {"User-Agent": "okhttp/4.9.0", "x-picnic-auth": "old-token"}
 
     def request(self, method, url, **kwargs):
         return _Response()
@@ -439,7 +440,7 @@ class TestPicnicCapture:
 
     async def test_transport_failure_is_captured(self):
         class _FailingSession:
-            headers = {}
+            headers: ClassVar[dict[str, str]] = {}
 
             def request(self, method, url, **kwargs):
                 raise ConnectionError("down")
@@ -470,7 +471,7 @@ class TestBodyHelpers:
 
     def test_error_response_body_prefers_the_exception_body(self):
         class _Error(Exception):
-            body = {"detail": "nope"}
+            body: ClassVar[dict[str, str]] = {"detail": "nope"}
 
         assert api_log.error_response_body(_Error()) == {"detail": "nope"}
 
@@ -499,7 +500,7 @@ class TestBodyHelpers:
 
     def test_jsonable_reads_raw_payloads_and_reprs_unknown_objects(self):
         class _WithRaw:
-            raw = {"a": 1}
+            raw: ClassVar[dict[str, int]] = {"a": 1}
 
         class _Unknown:
             def __repr__(self):

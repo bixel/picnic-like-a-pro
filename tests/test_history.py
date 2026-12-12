@@ -8,9 +8,10 @@ view.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from picnic_meal_planner import api_log, history
 from picnic_meal_planner.db import queries as db
@@ -24,6 +25,12 @@ def reset_history_caches():
 
 
 CHAT = 4242
+
+
+def _utc_today():
+    """The day delete_day() means: turns are stamped in UTC, not local time."""
+    return datetime.now(UTC).date()
+
 
 # A tool-using turn — the shape that must never be split by a delete or a trim.
 TOOL_TURN = [
@@ -291,12 +298,12 @@ class TestDeletion:
 
     async def test_delete_day_removes_todays_turns(self, db_path):
         await _commit(CHAT, TOOL_TURN)
-        assert await history.delete_day(CHAT, date.today()) == 4
+        assert await history.delete_day(CHAT, _utc_today()) == 4
         assert await history.get_context(CHAT) == []
 
     async def test_delete_day_ignores_other_days(self, db_path):
         await _commit(CHAT, TOOL_TURN)
-        assert await history.delete_day(CHAT, date.today() - timedelta(days=1)) == 0
+        assert await history.delete_day(CHAT, _utc_today() - timedelta(days=1)) == 0
         assert len(await history.get_context(CHAT)) == 4
 
     async def test_delete_turns_with_no_ids_is_a_noop(self, db_path):
@@ -361,7 +368,7 @@ class TestDeletionReachesTheRequestLog:
         await _log_request(CHAT, "today")
         await _commit(CHAT, TOOL_TURN)
 
-        await history.delete_day(CHAT, date.today())
+        await history.delete_day(CHAT, _utc_today())
 
         assert await _logged_operations(CHAT) == []
 
@@ -461,11 +468,11 @@ class TestFailureBehaviour:
         assert not await history.is_persistence_enabled(CHAT)
 
     async def test_clear_history_propagates(self, broken_db):
-        with pytest.raises(Exception):
+        with pytest.raises(OperationalError):
             await history.clear_history(CHAT)
 
     async def test_delete_turns_propagates(self, broken_db):
-        with pytest.raises(Exception):
+        with pytest.raises(OperationalError):
             await history.delete_turns(CHAT, [1])
 
 

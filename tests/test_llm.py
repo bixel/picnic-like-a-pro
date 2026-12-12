@@ -7,6 +7,7 @@ here runs against exactly the shapes the SDK hands back.
 from __future__ import annotations
 
 import json
+from typing import ClassVar
 
 import pytest
 from openai.types.chat import ChatCompletion
@@ -258,7 +259,7 @@ class _FakeCompletions:
 
 class _FakeClient:
     base_url = "https://openrouter.ai/api/v1/"
-    default_headers = {
+    default_headers: ClassVar[dict[str, str]] = {
         "Authorization": "Bearer sk-or-test",
         "X-Title": "test",
     }

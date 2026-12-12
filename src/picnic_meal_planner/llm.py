@@ -123,7 +123,7 @@ async def get_chat_model(chat_id: int) -> str:
     try:
         async with get_db() as session:
             settings = await get_chat_settings(session, chat_id)
-    except Exception:  # noqa: BLE001 — never let a DB fault break a chat
+    except Exception:
         logger.exception("Could not read model setting for chat %d", chat_id)
         return DEFAULT_MODEL
     return (settings or {}).get("model") or DEFAULT_MODEL

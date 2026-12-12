@@ -80,10 +80,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from picnic_meal_planner import api_log
-from picnic_meal_planner.db import queries as db
-from picnic_meal_planner.db.engine import SchemaOutOfDateError, ensure_schema
-from picnic_meal_planner.picnic import client as picnic
+# Imported after load_dotenv(): these modules read configuration at import time.
+from picnic_meal_planner import api_log  # noqa: E402
+from picnic_meal_planner.db import queries as db  # noqa: E402
+from picnic_meal_planner.db.engine import (  # noqa: E402
+    SchemaOutOfDateError,
+    ensure_schema,
+)
+from picnic_meal_planner.picnic import client as picnic  # noqa: E402
 
 # A cancelled delivery never arrived, so it is skipped for good.  A current one
 # can still change: it is deferred, and imported by a later run once complete.
@@ -283,7 +287,7 @@ async def import_deliveries() -> None:
     print("Fetching delivery list from Picnic...")
     try:
         all_deliveries = await picnic.get_deliveries()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — nothing to import: report and exit
         print(f"Error fetching deliveries: {type(exc).__name__}: {exc}", file=sys.stderr)
         print("Run `uv run python scripts/preflight.py` to check the Picnic login.", file=sys.stderr)
         sys.exit(1)
@@ -353,7 +357,7 @@ async def import_deliveries() -> None:
 
             try:
                 detail = await picnic.get_delivery(delivery_id)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 — deferred to the next run
                 print(f"\n  Warning: could not fetch delivery {delivery_id}: {exc}")
                 deferred += 1
                 continue

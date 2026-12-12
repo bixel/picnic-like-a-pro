@@ -8,22 +8,24 @@ Transport is selected via MCP_TRANSPORT env var:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from datetime import UTC, date, datetime
-
-logger = logging.getLogger(__name__)
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
 load_dotenv()
 
-from . import reporting
-from .db import queries as db
-from .db.engine import SchemaOutOfDateError, ensure_schema
-from .forecasting import engine as forecasting
-from .picnic import client as picnic
+# Imported after load_dotenv(): these modules read configuration at import time.
+from . import reporting  # noqa: E402
+from .db import queries as db  # noqa: E402
+from .db.engine import SchemaOutOfDateError, ensure_schema  # noqa: E402
+from .forecasting import engine as forecasting  # noqa: E402
+from .picnic import client as picnic  # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 mcp = FastMCP(
     "picnic-meal-planner",
@@ -373,7 +375,7 @@ async def call_tool(name: str, input_data: dict):
         return {"error": f"Unknown tool: {name}"}
     try:
         return await tool_fn.fn(**input_data)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.exception("MCP tool %s raised an error", name)
         return {"error": str(exc)}
 
@@ -383,7 +385,6 @@ async def call_tool(name: str, input_data: dict):
 # ---------------------------------------------------------------------------
 
 def main() -> None:
-    import asyncio
     try:
         asyncio.run(ensure_schema("the MCP server"))
     except SchemaOutOfDateError as exc:

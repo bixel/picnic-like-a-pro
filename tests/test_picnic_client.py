@@ -75,7 +75,7 @@ class TestSearchProducts:
 
 class TestGetCategoryIds:
     async def test_mock_product(self):
-        l1_id, l2_id, l3_id = await picnic.get_category_ids("p_milk_whole")
+        _l1_id, l2_id, l3_id = await picnic.get_category_ids("p_milk_whole")
         assert await picnic.get_l3_names(l2_id, l3_id) == {l3_id: "Zuivel, Eieren & Boter"}
 
     async def test_unknown_product_is_none(self):

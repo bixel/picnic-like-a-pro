@@ -81,7 +81,7 @@ class TestComputeUrgency:
 
     def test_naive_datetime_is_handled(self):
         stats = _make_stats()
-        stats["last_ordered_at"] = (datetime.now() - timedelta(days=8)).isoformat()
+        stats["last_ordered_at"] = (datetime.now() - timedelta(days=8)).isoformat()  # noqa: DTZ005
         assert forecasting.compute_urgency(stats)["urgency_score"] is not None
 
 

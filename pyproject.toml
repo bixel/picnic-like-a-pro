@@ -50,6 +50,22 @@ packages = ["src/picnic_meal_planner"]
 # defaults report.
 required-version = "==0.16.9"
 
+[tool.ruff.lint]
+# On top of the defaults.  Each exception carries a `noqa` that says why.
+extend-select = [
+    "E402",     # imports after load_dotenv() / sys.path setup
+    "PLC0415",  # imports inside functions (circular imports, slow libraries)
+    "SLF001",   # private members used from outside their module
+    "A002",     # parameters shadowing builtins
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests import after fixtures set the environment and test private helpers.
+"tests/**" = ["PLC0415", "SLF001"]
+# Scripts import inside each command or check, so a missing dependency or
+# setting fails that one step with a message, not the whole script at startup.
+"scripts/**" = ["PLC0415"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]

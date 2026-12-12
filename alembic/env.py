@@ -26,7 +26,7 @@ from alembic import context
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from picnic_meal_planner.db.models import Base  # noqa: E402
+from picnic_meal_planner.db.models import Base
 
 # ---------------------------------------------------------------------------
 # Alembic Config object (provides .ini file values)
