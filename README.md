@@ -504,5 +504,7 @@ Send your bot a message in Telegram; the log in the terminal shows each request.
   `/picnic_login` to the bot. The session is then stored in the database.
 - **Order history.** `uv run python scripts/import_history.py` imports your
   deliveries; it is safe to re-run.
+- **Contributing code.** Run `uv run pre-commit install` once: each commit
+  is then linted and formatted with ruff. CI rejects code that is not.
 - **The bot refuses to start with "Database is at migration …".** The code is
   newer than the database: run `uv run alembic upgrade head`.
