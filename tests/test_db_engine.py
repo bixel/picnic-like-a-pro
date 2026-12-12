@@ -21,7 +21,6 @@ from picnic_meal_planner.db import engine as engine_mod
 from picnic_meal_planner.db.models import Order, OrderItem, Product
 from picnic_meal_planner.db.queries import get_db
 
-
 # ---------------------------------------------------------------------------
 # URL construction
 # ---------------------------------------------------------------------------

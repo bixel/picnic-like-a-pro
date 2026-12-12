@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
@@ -294,7 +294,7 @@ class TestGetReportTimeseriesTool:
 
     async def test_global_series_respects_the_date_range(self, seeded_db_path):
         full = await get_report_timeseries()
-        date_from = (datetime.now(timezone.utc) - timedelta(days=70)).date().isoformat()
+        date_from = (datetime.now(UTC) - timedelta(days=70)).date().isoformat()
         filtered = await get_report_timeseries(date_from=date_from)
 
         assert 0 < filtered["summary"]["orders"] < full["summary"]["orders"]

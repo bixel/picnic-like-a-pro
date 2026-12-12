@@ -24,12 +24,12 @@ Expected forecasting outcomes at test time:
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from picnic_meal_planner.picnic.mock_client import (
-    CATALOG,
     _FREQUENCY_INDICES,
     _ORDER_PATTERNS,
+    CATALOG,
 )
 
 
@@ -54,7 +54,7 @@ async def seed_database(session, reference_time: datetime | None = None) -> None
     )
     from picnic_meal_planner.picnic.mock_client import _CATEGORY_IDS
 
-    now = reference_time or datetime.now(timezone.utc)
+    now = reference_time or datetime.now(UTC)
     price_lookup = {p["id"]: p["price"] for p in CATALOG}
 
     # Every catalog product is upserted so order_items FK constraints pass.

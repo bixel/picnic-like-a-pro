@@ -164,7 +164,7 @@ class TestRecord:
             status_code = 503
 
         error = _ApiError("unavailable")
-        setattr(error, "response", _Response())
+        error.response = _Response()
         await api_log.record(api_log.PROVIDER_OPENROUTER, "op", _timer(), error=error)
         [row] = await _rows()
         assert row["http_status"] == 503
@@ -480,7 +480,7 @@ class TestBodyHelpers:
                 return {"detail": "nope"}
 
         error = RuntimeError("boom")
-        setattr(error, "response", _Response())
+        error.response = _Response()
         assert api_log.error_response_body(error) == {"detail": "nope"}
 
     def test_error_response_body_falls_back_to_text(self):
@@ -491,7 +491,7 @@ class TestBodyHelpers:
                 raise ValueError("not json")
 
         error = RuntimeError("boom")
-        setattr(error, "response", _Response())
+        error.response = _Response()
         assert api_log.error_response_body(error) == "<html>oops</html>"
 
     def test_error_response_body_without_a_response(self):

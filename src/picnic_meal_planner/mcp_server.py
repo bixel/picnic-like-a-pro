@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +22,8 @@ load_dotenv()
 from . import reporting
 from .db import queries as db
 from .db.engine import SchemaOutOfDateError, ensure_schema
-from .picnic import client as picnic
 from .forecasting import engine as forecasting
+from .picnic import client as picnic
 
 mcp = FastMCP(
     "picnic-meal-planner",
@@ -186,7 +186,7 @@ async def record_order(
         picnic_order_id: Optional Picnic delivery ID to link to the live order.
         notes: Optional free text, e.g. "birthday party week".
     """
-    ordered_at = datetime.now(timezone.utc).isoformat()
+    ordered_at = datetime.now(UTC).isoformat()
     total_price = sum(
         (item.get("unit_price") or 0) * item.get("quantity", 1)
         for item in items

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -62,7 +62,7 @@ class TestLoginLinks:
         assert token not in (row.token_hash, row.expires_at)
 
     async def test_expired_token_is_refused_and_pruned(self, db_session):
-        past = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+        past = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
         await db.create_login_token(db_session, "old", USER, past)
         await db_session.commit()
         assert await db.consume_login_token(db_session, "old") is None

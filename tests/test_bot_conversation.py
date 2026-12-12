@@ -15,7 +15,6 @@ import pytest
 
 from picnic_meal_planner import bot, history, llm
 
-
 # ---------------------------------------------------------------------------
 # Fakes
 # ---------------------------------------------------------------------------
@@ -723,9 +722,9 @@ class TestPostInit:
 
     async def test_refuses_to_start_on_a_0002_database(self, tmp_path, monkeypatch):
         """The real upgrade path: a DB left at revision 0002 by Alembic."""
-        from alembic import command
         from alembic.config import Config
 
+        from alembic import command
         from picnic_meal_planner.db import engine as engine_mod
 
         root = Path(__file__).resolve().parent.parent
@@ -745,10 +744,10 @@ class TestPostInit:
     ):
         """init_db() must not run first: it would create picnic_auth outside
         Alembic, and `alembic upgrade head` would then fail on it."""
-        from alembic import command
         from alembic.config import Config
         from sqlalchemy import inspect
 
+        from alembic import command
         from picnic_meal_planner.db import engine as engine_mod
 
         root = Path(__file__).resolve().parent.parent

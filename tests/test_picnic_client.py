@@ -281,7 +281,10 @@ class TestClientSelection:
         assert picnic._client is None
 
     async def test_mock_env_var_selects_mock_client(self, monkeypatch):
-        from picnic_meal_planner.picnic.mock_client import MockPicnicAPI, reset_mock_client
+        from picnic_meal_planner.picnic.mock_client import (
+            MockPicnicAPI,
+            reset_mock_client,
+        )
 
         reset_mock_client()
         picnic.reset_client()

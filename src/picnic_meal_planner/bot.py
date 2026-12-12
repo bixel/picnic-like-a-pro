@@ -35,8 +35,8 @@ load_dotenv()
 from . import access, api_log, history, llm  # noqa: E402
 from .db.engine import SchemaOutOfDateError, ensure_schema  # noqa: E402, F401
 from .picnic import auth as picnic_auth  # noqa: E402
-from .web import login as web_login  # noqa: E402
 from .picnic import client as picnic  # noqa: E402
+from .web import login as web_login  # noqa: E402
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",

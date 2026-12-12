@@ -10,8 +10,8 @@ directly (no Telegram, no Anthropic API) against the seeded 6-month history.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 
 @dataclass

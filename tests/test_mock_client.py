@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -168,7 +168,7 @@ class TestDeliverySlots:
             assert {"slot_id", "window_start", "window_end", "is_available"} <= slot.keys()
 
     def test_slots_are_in_the_future(self, api):
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         for slot in api.get_delivery_slots()["delivery_slots"]:
             assert slot["window_start"] > now
 
@@ -228,12 +228,12 @@ class TestGenerateDeliveries:
             assert "details" in d
 
     def test_dates_are_in_the_past(self):
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         for d in generate_deliveries():
             assert d["summary"]["creation_time"] < now
 
     def test_accepts_custom_reference_time(self):
-        ref = datetime(2025, 1, 1, tzinfo=timezone.utc)
+        ref = datetime(2025, 1, 1, tzinfo=UTC)
         last = generate_deliveries(reference_time=ref)[-1]
         expected = (ref - timedelta(days=8)).isoformat()
         assert last["summary"]["creation_time"][:10] == expected[:10]

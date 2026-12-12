@@ -5,8 +5,6 @@ from __future__ import annotations
 import random
 import string
 
-import pytest
-
 from picnic_meal_planner import bot
 
 

@@ -13,6 +13,10 @@ from __future__ import annotations
 
 import asyncio
 import os
+
+# Make sure the src package is importable when Alembic is run from the
+# project root (e.g. ``uv run alembic upgrade head``).
+import sys
 from logging.config import fileConfig
 
 from sqlalchemy import pool
@@ -20,9 +24,6 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 
-# Make sure the src package is importable when Alembic is run from the
-# project root (e.g. ``uv run alembic upgrade head``).
-import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from picnic_meal_planner.db.models import Base  # noqa: E402

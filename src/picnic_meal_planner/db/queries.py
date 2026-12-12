@@ -20,7 +20,7 @@ import json
 import logging
 from collections.abc import Iterable
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, delete, func, select, update
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -57,7 +57,7 @@ async def get_db():
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 # ---------------------------------------------------------------------------
@@ -1153,7 +1153,7 @@ async def prune_api_requests(session: AsyncSession, *, keep_days: int) -> int:
     """
     if keep_days < 0:
         raise ValueError("keep_days must be >= 0")
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=keep_days)).isoformat()
+    cutoff = (datetime.now(UTC) - timedelta(days=keep_days)).isoformat()
     result = await session.execute(
         delete(ApiRequest).where(ApiRequest.requested_at < cutoff)
     )

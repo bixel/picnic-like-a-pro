@@ -29,10 +29,6 @@ from picnic_meal_planner.mcp_server import (
 )
 from tests.fixtures.conversations import (
     ALL_SCENARIOS,
-    SCENARIO_FORECAST,
-    SCENARIO_RECORD_AND_VERIFY,
-    SCENARIO_STATS,
-    SCENARIO_WEEKLY_SHOP,
 )
 
 _TOOL_MAP = {

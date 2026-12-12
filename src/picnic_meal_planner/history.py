@@ -241,10 +241,9 @@ async def commit_turn(chat_id: int, messages: list[dict], new_from: int) -> None
 
     try:
         # Serialises turn-id allocation for this chat; see _turn_locks above.
-        async with _turn_lock(chat_id):
-            async with get_db() as session:
-                await append_turn(session, chat_id, new_messages)
-                await session.commit()
+        async with _turn_lock(chat_id), get_db() as session:
+            await append_turn(session, chat_id, new_messages)
+            await session.commit()
     except Exception as exc:  # noqa: BLE001
         # Deliberately not logger.exception: a DBAPIError traceback can carry
         # the statement being executed, and the row here is the message itself.

@@ -35,7 +35,6 @@ from picnic_meal_planner.db import engine as engine_mod
 from picnic_meal_planner.picnic import client as client_mod
 from picnic_meal_planner.picnic.mock_client import MockPicnicAPI, reset_mock_client
 
-
 # ---------------------------------------------------------------------------
 # Picnic API isolation
 # ---------------------------------------------------------------------------

@@ -15,10 +15,9 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-
 
 # ---------------------------------------------------------------------------
 # Product catalog  – realistic Dutch grocery assortment (~50 SKUs)
@@ -168,7 +167,7 @@ def generate_deliveries(reference_time: datetime | None = None) -> list[dict]:
     and a ``details`` dict (the shape returned by get_delivery).  Dates are
     relative to *reference_time* so forecasting urgency is always meaningful.
     """
-    now = reference_time or datetime.now(timezone.utc)
+    now = reference_time or datetime.now(UTC)
     deliveries: list[dict] = []
 
     for i in range(25):
@@ -300,7 +299,7 @@ class MockPicnicAPI:
     # -- Delivery slots ------------------------------------------------
 
     def get_delivery_slots(self) -> dict:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         slots: list[dict] = []
         for day_offset in range(1, 8):
             date = now + timedelta(days=day_offset)
